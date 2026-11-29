@@ -1,0 +1,216 @@
+# =====================================================================
+# Cyprus Mushroom Finder — ALL weights and thresholds live here.
+# Tune freely. Every value is tagged:
+#   [BRIEF]  = from the project brief (the science section)
+#   [DRAFT]  = NOT given in the brief. A placeholder so the code runs.
+#              Listed in docs/TODO-facts.md. Please confirm or change.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# HABITAT (Phase 1)
+# ---------------------------------------------------------------------
+habitat:
+  # A 250 m cell counts as forest when this share of its 10 m pixels
+  # is forest (conifer + broadleaf).
+  forest_min_fraction: 0.25            # [DRAFT]
+
+  # Altitude bands (metres above sea level).
+  altitude_bands:
+    high_min_m: 1200                   # [BRIEF] high Troodos above 1,200 m
+    mid_min_m: 600                     # [DRAFT] brief says "mid" and "low" but gives no boundary
+
+  # Tree zones.
+  trees:
+    black_pine_min_m: 1200             # [BRIEF] Pinus nigra 1,200-1,950 m, central Troodos
+    black_pine_max_m: 1950             # [BRIEF]
+    calabrian_pine_max_m: 1200         # [BRIEF] "up to ~1,200 m" (used only as a label check)
+    # Golden oak only on Troodos igneous rock [BRIEF].
+    # Which geology units count as "Troodos igneous rock".
+    # Unit names come from the Cyprus Geological Survey map (DLS INSPIRE).
+    # These are the Troodos ophiolite rocks.
+    troodos_igneous_units:
+      - Upper Pillow Lavas
+      - Lower Pillow Lavas
+      - Pillow Lavas
+      - Vitrophyric Pillow Lavas
+      - Pillow Breccia
+      - Basal Group
+      - Sheeted Dykes (Diabase)
+      - Plagiogranite
+      - Gabbro
+      - Isotropic Gabbros
+      - Isotropic Wehrlites
+      - Wehrlite
+      - Dunite
+      - Harzburgite
+      - Pyroxenite
+      - Serpentinite                   # [DRAFT] metamorphosed ophiolite rock; confirm it counts
+      - Sheared Serpentinite           # [DRAFT] same question
+    # A 250 m cell is "on Troodos igneous rock" when this share of it is.
+    igneous_min_fraction: 0.5          # [DRAFT]
+
+  # Shade score (0 = exposed, 1 = deep shade). [DRAFT] recipe.
+  # Brief: north/east-facing slopes, valley bottoms and autumn
+  # hillshade keep moisture. The brief gives no weights.
+  shade:
+    weights:                           # [DRAFT] equal thirds
+      facing: 0.3333
+      valley: 0.3333
+      low_sun: 0.3334
+    facing_best_azimuth_deg: 45        # [DRAFT] north-east = midway between N and E
+    facing_full_effect_slope_deg: 15   # [DRAFT] flatter ground gets a neutral 0.5
+    valley_radius_m: 500               # [DRAFT] TPI neighbourhood radius
+    valley_full_effect_m: 30           # [DRAFT] TPI of -30 m = full valley score
+    # Autumn sun: the date and hours used for hillshade.
+    autumn_sun_date: "2026-10-31"      # [DRAFT] a typical autumn day
+    autumn_sun_hours_local: [8, 9, 10, 11, 12, 13, 14, 15, 16]   # [DRAFT]
+    utc_offset_hours: 2                # Cyprus winter time (EET)
+    cast_shadows: true                 # mountains shade their neighbours
+    shadow_max_distance_m: 6000        # [DRAFT] how far a ridge can cast shade
+
+  # Burned forest (V3 Fable feedback step 8, audit GAPS G9). The forest map is from 2018, so
+  # forest burned since then still looked like habitat (23 July 2025 Limassol fire: 120.7 km² [ERA25]).
+  # Fires come from the EFFIS burnt-area maps (pipeline/shroomy/habitat/burns.py ->
+  # config/effis_burned_areas.geojson). A square more than half burned stops counting as its tree.
+  burned:
+    enabled: true                      # false = ignore fires (the old map)
+    since_year: 2018                   # the forest map's year (Copernicus HRL Forest Type 2018)
+    min_fraction: 0.5                  # [LAR16] burn morels did not appear where < 50% burned. Used for the
+                                       # partner-tree cut too: [GUESS], no source gives a number for that.
+    morel_springs: 2                   # [LAR16] burn morels fruit in the first one or two springs after a fire
+
+# ---------------------------------------------------------------------
+# DAILY SCORE (Phase 2) — all from the brief unless tagged.
+# score = habitat_filter (0/1) x weighted sum x 100
+# ---------------------------------------------------------------------
+score:
+  # Which likely trees count as habitat on the GENERAL map.
+  # [S7] user answer 2026-11-12: "Other broadleaf" (4) is NOT habitat on the general
+  # map ("no partner tree, no mushroom"), except for the morel species filter.
+  # 1 Calabrian pine, 2 black pine, 3 golden oak. (5 cedar sits in a closed reserve.)
+  general_map_trees: [1, 2, 3]
+
+  weights:
+    rain_total: 0.20                   # [BRIEF]
+    rain_pulse: 0.15                   # [BRIEF]
+    temperature: 0.25                  # [BRIEF]
+    soil_moisture: 0.15                # [BRIEF]
+    season_altitude: 0.15              # [BRIEF]
+    shade: 0.10                        # [BRIEF]
+
+  rain_total:                          # total rain over the last N days
+    days: 30                           # [BRIEF]
+    zero_below_mm: 20                  # [BRIEF]
+    full_at_mm: 80                     # [BRIEF]
+
+  rain_pulse:                          # biggest 3-day sum, 7-20 days ago
+    window_days: 3                     # [BRIEF] "over 1-3 days"
+    min_days_ago: 7                    # [BRIEF]
+    max_days_ago: 20                   # [BRIEF]
+    zero_below_mm: 10                  # [BRIEF]
+    full_at_mm: 25                     # [BRIEF]
+    soaking_event_mm: 20               # [BRIEF] ">= ~20 mm" (used by the mushroom clock)
+
+  temperature:                         # 7-day mean, trapezoid
+    days: 7                            # [BRIEF]
+    # STAGING (forest x weather): the tuned 4-10 C band (lab, Tournament of Maps; live: 3 / 8-18 / 24).
+    zero_at_c: 1                       # [TOURNAMENT] picked on 2025-and-earlier finds
+    best_from_c: 4                     # [TOURNAMENT]
+    best_to_c: 10                      # [TOURNAMENT]
+    zero_again_c: 16                   # [TOURNAMENT]
+    frost_threshold_c: 0               # [DRAFT] daily min at/below this = frost day
+    frost_penalty_per_day: 0.1         # [DRAFT] brief says "frost = penalty", no size
+    lapse_rate_c_per_km: -6.5          # [BRIEF]
+
+  soil_moisture:
+    # Percentile vs the cell's own history -> 0..1.
+    zero_at_percentile: 20             # [DRAFT]
+    full_at_percentile: 80             # [DRAFT]
+
+  # Month x altitude band, 0..1. [DRAFT] numbers turned from the brief's words:
+  # high (>1,200 m) starts mid-late Sep; mid Oct-Dec; low Nov-Feb.
+  # V3 Fable feedback step 5 (audit GAPS G4, A7): the Cyprus season runs September to April,
+  # best November to February [LOI16]; survey counts peak December to March [LOI19].
+  # So inside September-April no month is below 0.5 [LOI16]. May-August stay 0.
+  # The other values are still the [DRAFT] guesses: no data to set them better.
+  season_altitude:
+    high: {jan: 0.5, feb: 0.5, mar: 0.5, apr: 0.5, may: 0.0, jun: 0.0, jul: 0.0, aug: 0.0, sep: 0.7, oct: 1.0, nov: 1.0, dec: 0.5}
+    mid:  {jan: 0.5, feb: 0.5, mar: 0.5, apr: 0.5, may: 0.0, jun: 0.0, jul: 0.0, aug: 0.0, sep: 0.5, oct: 1.0, nov: 1.0, dec: 1.0}
+    low:  {jan: 1.0, feb: 1.0, mar: 0.5, apr: 0.5, may: 0.0, jun: 0.0, jul: 0.0, aug: 0.0, sep: 0.5, oct: 0.5, nov: 1.0, dec: 1.0}
+
+  # Water gate (V3 Fable feedback, audit GAPS A1 + A3): no soaking rain = a low score.
+  # Without it, temperature, season and shade alone gave up to ~50 points in a dry month.
+  #   new score = weighted score x gate
+  #   gate      = biggest 3-day rain in the last 30 days / full_at_mm, never above 1
+  # The 3 days are rain_pulse.window_days. One soaking rain (20 mm+) in the month = no cut.
+  water_gate:
+    enabled: false                     # STAGING: off. The first-rain window (when:) does its job.
+    days: 30                           # [BRIEF] the same 30 days as rain_total
+    full_at_mm: 20                     # [LOI19] "first substantial rainfall of the season (>20 mm)";
+                                       # = rain_pulse.soaking_event_mm [BRIEF]
+    # The straight line below 20 mm (10 mm = half the score) is a [GUESS]: no source gives the shape.
+    # Only 3-day rains that END on a wet day count (mushroom_clock.wet_day_mm), the same rule as the
+    # clock, worked out from the same daily rain per square, so the clock and the gate agree.
+    # Fade (feedback round 2, fix 2): a rain counts fully until it is full_until_days old, then less
+    # each day, down to 0 at `days`. Before, a rain fell out of the 30 days all at once and scores
+    # dropped ~20 points overnight with no change in the weather.
+    full_until_days: 20                # = mushroom_clock.window_closes_days_after_pulse; the straight-line
+                                       # fade from 20 to 30 days is a [GUESS]
+
+  forecast_confidence:                 # [BRIEF]
+    high_max_day: 2
+    medium_max_day: 4                  # day 5+ = low
+
+  # The clock (V3 Fable feedback step 4, audit GAPS G2, G3, A8). Text on the site only:
+  # it does not change the score.
+  mushroom_clock:
+    first_window_opens_days: 18        # [LOI19] first flush 18-20 days after the season's first 20 mm rain
+                                       # (KAR16, Spain: rain acts with about a month's delay). Was 7 [BRIEF].
+    later_window_opens_days: 2         # [LOI19] after the first flush, fruiting follows each new rain in 1-2 days
+    window_opens_days_after_pulse: 18  # = first_window_opens_days (older code reads this name)
+    window_closes_days_after_pulse: 20 # [BRIEF] number, counted from the LATEST soaking rain. [GUESS]: no
+                                       # outside source backs it.
+    season_starts: "09-01"             # "first of the season" counts from 1 September [LOI16: season Sep-Apr]
+    high_cool_shift_days: 0            # [DRAFT] brief: "earlier for high/cool cells", no number
+    wet_day_mm: 1.0                    # a soaking event must END on a wet day (WMO wet-day = 1 mm)
+
+# ---------------------------------------------------------------------
+# PUBLIC VIEW. Since 2026-11-12 (user decision) the site also publishes the 250 m squares
+# (conditions only); these ~2 km zones remain for summary.json, zone names and the fallback.
+# ---------------------------------------------------------------------
+public_view:
+  h3_resolution: 7                   # H3 res 7 hexagons, ~2.4 km across [BRIEF: "~2 km hexagons"]
+  min_open_forest_cells: 4           # [DRAFT] hide hexagons with less than ~0.25 km² of open forest
+  aggregate: mean                    # [DRAFT] mean score of the open forest cells in the hexagon
+
+# ---------------------------------------------------------------------
+# STAGING: the forest x weather score (lab Tournament of Maps + weather tournament, 29 Nov 2026;
+# shroomy-rnd reports/LIVE-CHANGE-PROPOSAL.md). NOT on the live site until Real says yes.
+#
+#   map   = 100 x WHERE x (floor + (1 - floor) x WHEN)          floor = when.strength_floor (0.5)
+#   WHERE = (0.25 x temperature + 0.10 x tree cover + 0.40 x mixed forest) / 0.75     ("Mixed forest" 🥈)
+#   WHEN  = (season x altitude + first-rain window) / 2
+#
+# The six-layer weighted sum above (weights, rain_total, rain_pulse, soil_moisture, shade) is NOT in
+# this score. Rain, soil and shade are still shown on the square's card as information.
+# Code: pipeline/shroomy/score/where.py and when.py.
+# ---------------------------------------------------------------------
+where:
+  weights: {temperature: 0.25, tree_cover: 0.10, mixed: 0.40}   # [TOURNAMENT] picked on 2025-and-earlier finds
+  tree_cover_ramp: [0.10, 0.60]      # [TOURNAMENT] share of the square under trees: 0 at 10%, full at 60%
+  mixed_ramp: [0.0, 0.40]            # [TOURNAMENT] share of the canopy that is not pine: 0 at 0%, full at 40%
+  # The tree map (250 m summary of the 10 m tree-mix map). ONE-FILE SWAP: put a new file here (same
+  # bands: tree_cover, pine, oak, other, 0..1) and rebuild. Path is inside data/ (private, never in git).
+  trees_file: processed/trees_250m.tif
+  trees_name: "Canopy Atlas tree mix 2025 (10 m, Sentinel-2)"
+
+when:
+  first_rain_mm: 15                  # [TOURNAMENT] the season's first 3-day rain of 15 mm or more
+  window_days: 3                     # 3-day total, ending on a wet day (as the clock)
+  wet_day_mm: 1.0                    # = mushroom_clock.wet_day_mm
+  season_starts: "09-01"             # "first" counts from 1 September
+  wait_days: 7                       # [TOURNAMENT] window starts to rise 1 week after that rain
+  rise_days: 7                       # ... full 2 weeks after it
+  full_to_day: 75                    # [TOURNAMENT] full until ~11 weeks after it
+  fade_days: 30                      # [TOURNAMENT] then fades to 0 over a month
+  strength_floor: 0.5                # map = WHERE x (0.5 + 0.5 x WHEN): weather moves the score by half at most

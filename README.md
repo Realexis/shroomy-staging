@@ -1,0 +1,45 @@
+# ShroomyMap STAGING (test copy)
+
+A copy of the live ShroomyMap site (growing **conditions** for wild mushrooms in Cyprus forests), where
+changes are tested before Real approves them for the live site. **Nothing here goes live without Real's yes.**
+
+- Copied from the live code: repo `cyprus-mushroom-finder`, branch `lab`, commit `65c4062` (26 Nov 2026).
+- Served by GitHub Pages from this repo's `gh-pages` branch. Hidden: `noindex` on every page, no links to it,
+  a "STAGING – test copy" label on top, no visit counter, no domain file (CNAME).
+- Safety stays exactly as live: *Conditions only. Never eat a wild mushroom based on this map, an app or an AI.*
+  Emergency 112 · Poison Centre 1401.
+
+## Same weather as live, no weather calls
+The daily build (`scripts/staging-daily.sh`) downloads live's **published** map files for today and uses live's own
+numbers for every square (7-day temperature, frost days, rain, soil, shade) and live's rain at every weather point.
+It makes **no Open-Meteo calls**, so it never touches live's weather allowance. If live has not published today yet,
+it stops and tries again later.
+
+## What differs from live (test 1, 29 Nov 2026)
+1. **Score = forest × weather** (lab Tournament of Maps): `100 × WHERE × (0.5 + 0.5 × WHEN)`.
+   - WHERE = (0.25 temperature 4–10 °C + 0.10 tree cover + 0.40 mixed forest) / 0.75 — `pipeline/shroomy/score/where.py`
+   - WHEN = (season × altitude + first-rain window) / 2 — `pipeline/shroomy/score/when.py`
+   - First-rain window: the season's first 3-day rain of 15 mm+ since 1 Sep; rises from 1 week after, full to day 75,
+     fades over 30 days. Settings: `config/scoring.yaml` (`where:`, `when:`, temperature band, water gate off).
+2. **Tree data**: our own tree map (Canopy Atlas tree mix 2025, 250 m summary). **One-file swap**: replace
+   `data/processed/trees_250m.tif` (bands tree_cover, pine, oak, other) and rebuild. Path in `scoring.yaml where.trees_file`.
+3. **Mushroom clock**: "First good autumn rain here: [date]. Mushrooms usually follow 1–3 weeks later." (15 mm),
+   and in the side panel "First good autumn rain in Troodos: [date]…".
+4. **Square card**: "Why this score" shows Where (trees, temperature) and When (season, first rain); rain and soil
+   as information.
+5. **About** (English + Greek): how the map works, our own tree map, sources, limits. Credits for the tree map's
+   sources added (`config/sources.yaml`).
+
+## Rain memory back to 1 September
+Live's rain memory starts on 12 Oct, after this autumn's first soaking rain (~1 Oct). Staging keeps live's
+published past rain each day (`data/staging/rain_live.npz`) and fills the days before it from the lab's saved
+weather (same model, 128 points): `uv run python -m shroomy.staging.rain --backfill ../../shroomy-rnd`.
+
+## Run
+    cd pipeline && uv run python -m shroomy.staging.build      # data (needs today's live update)
+    uv run python ../scripts/lab-heat50.py                     # 50 m close-up map
+    uv run python ../scripts/staging-compare.py                # live vs staging picture -> data/compare/
+    bash scripts/staging-daily.sh                              # everything + check + publish
+    bash scripts/staging-check.sh                              # before EVERY push
+
+Private (never in git): `data/` (tree map, rain memory, live's downloaded files, pictures), `web/public/data|tiles`.

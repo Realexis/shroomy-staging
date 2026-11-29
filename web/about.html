@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#14211b" />
+  <title>About · ShroomyMap</title>
+  <link rel="icon" href="brand/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="brand/icon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="brand/apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+</head>
+<body>
+  <div class="about-top">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="ShroomyMap, back to the map">
+        <span class="brand-logo" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="brand-sub">← Back to the map</span></span>
+      </a>
+      <button class="sos" type="button" data-emergency aria-haspopup="dialog" aria-label="Poisoning emergency: 112 and 1401">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg>
+        <span>112 · 1401</span></button>
+    </header>
+    <div class="safety" role="note">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 1 21h22L12 2Zm0 6c.6 0 1 .4 1 1v5a1 1 0 1 1-2 0V9c0-.6.4-1 1-1Zm0 11.2a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Z"/></svg>
+      <span>Conditions only. Never eat a wild mushroom based on this map, an app or an AI.</span>
+    </div>
+  </div>
+
+  <main class="page">
+    <h1>About this map</h1>
+    <p><strong>Beta.</strong> ShroomyMap is a work in progress. Things may change, and some numbers are still being checked.</p>
+
+    <h2>What it shows</h2>
+    <p>The map shows <b>growing conditions</b> in the forests of Cyprus, <b>today</b>.
+      It colours each forest square of 250 m from poor to very good.</p>
+    <p>It <b>never</b> shows where mushrooms are. It never tells you what a mushroom is.
+      It never says a mushroom can be eaten.</p>
+    <p>Double tap to zoom in. Close up, the forest shows <b>shade in 50 m squares</b>: cool slopes,
+      valley bottoms and little autumn sun. Tap a square to see its growing conditions.</p>
+    <p>Nature reserves are <b>closed</b> to picking. They are grey with lines and always score 0.</p>
+
+    <h2>How the map works</h2>
+    <p><b>The forest tells us where. The weather tells us when.</b></p>
+    <ul>
+      <li><b>Where: the forest.</b> Squares with plenty of trees, and with pine <b>mixed</b> with oak or other trees,
+        score higher than thin or pure pine forest. Mild days count here too (best about 4–10 °C),
+        so the right height for the time of year lights up.</li>
+      <li><b>When: the weather.</b> The season starts with the <b>first good autumn rain</b>: 15 mm or more in 3 days,
+        counted from 1 September. About 1 to 2 weeks later the forest switches on. It stays on for about
+        2½ months, then fades over a month. The month and the height count too.</li>
+    </ul>
+    <p>In short: <b>mixed forest at the right height, switched on by the first good autumn rain.</b></p>
+    <p>We tested this on past finds from 2022 to 2026 before using it. It picked the right places and weeks
+      more often than our old score. Rain, soil and shade are still shown on each square, but they no longer
+      change the score. Tap the rating word on a square to see every part.</p>
+    <p>The <b>mushroom clock</b> gives the date of the first good autumn rain. Mushrooms usually follow 1–3 weeks later.</p>
+
+    <h2>Our own tree map</h2>
+    <p>We made <b>our own tree map of Cyprus</b>. It looks at every 10 m of the island in satellite images
+      taken all through 2025. Pine, oak and other trees change in their own way through the seasons, so the
+      map can read the <b>likely mix of trees</b> in each forest: pine, oak and other broadleaf.</p>
+    <p>It is a best guess, not a tree survey. Checked against official habitat maps, it gets the main tree group
+      right about 8 times in 10, and pine forest almost always. Golden oak growing under pine is hard to see
+      from space, so oak is often missed.</p>
+    <p>Which squares count as forest still comes from the Copernicus forest map of 2018. Our tree map tells us
+      what grows in them.</p>
+
+    <h2>Where the data comes from</h2>
+    <ul>
+      <li><b>Weather:</b> Open-Meteo, a free weather service.</li>
+      <li><b>Tree mix and tree cover:</b> our own tree map (2025), made from Copernicus Sentinel-2 satellite images,
+        Copernicus land maps of 2024, Meta and WRI tree-height maps, and public GBIF tree records.</li>
+      <li><b>Forest squares:</b> the Copernicus forest map of Europe, from 2018.</li>
+      <li><b>Heights and slopes:</b> the Copernicus height map of Europe.</li>
+      <li><b>Golden oak zone:</b> the rock map of the Geological Survey Department of Cyprus.</li>
+      <li><b>Burned forest:</b> EFFIS satellite fire maps, since 2018.</li>
+      <li><b>Nature reserves:</b> the European list of protected areas (EEA).</li>
+      <li><b>Roads, tracks and the base map:</b> OpenStreetMap.</li>
+      <li><b>Mushroom photos:</b> iNaturalist. Each photo shows its author and licence.</li>
+      <li><b>Public records on the mushroom cards:</b> GBIF and iNaturalist (counts and links only).</li>
+    </ul>
+    <p class="tag">Weather update used: <span id="run">…</span></p>
+
+    <h2>The honest limits</h2>
+    <ul>
+      <li><b>It shows conditions only.</b> A good square can still be empty.
+        Good conditions do not mean mushrooms are there.</li>
+      <li><b>Finds follow where people walk.</b> The past finds we tested with sit near paths, villages and
+        the high Troodos, where people go. So the tests are a guide, not proof.</li>
+      <li><b>The weather is coarse.</b> Each weather square is about 9 km wide.
+        Rain in the mountains can be very different a few kilometres away.</li>
+      <li><b>The tree map is a best guess.</b> It often misses oak under pine, and new fires or clearings
+        can make it out of date.</li>
+    </ul>
+    <p>Use the map to choose <b>where and when to look</b>. Never to decide <b>what to pick</b>.</p>
+
+    <h2>The law in the forest</h2>
+    <div class="card">
+      <p>Picking is allowed in state forests without a permit, <b>but not in nature reserves</b>.</p>
+      <p><b>Rakes and tools are banned:</b> up to 1 year in prison, up to €5,000 fine, or both.</p>
+      <p><b>No fires</b> in forests or within 2 km of them.</p>
+      <p>Pick by hand or knife. Put the leaf litter back.</p>
+    </div>
+
+    <h2>Poisoning</h2>
+    <p>Call <a href="tel:112"><b>112</b></a> (ambulance) or the Cyprus Poison Centre <a href="tel:1401"><b>1401</b></a>.
+      <b>Do not wait for symptoms.</b> Bring the mushroom to the hospital.</p>
+
+    <section id="counting" hidden>
+      <h2>Counting visits</h2>
+      <p>ShroomyMap counts visits, so we can see which parts people use. It is a beta, and this helps us fix it.</p>
+      <ul>
+        <li><b>No cookies.</b> Nothing is stored on your phone.</li>
+        <li><b>Never the place you look at.</b> Not the square you tap, not your location.</li>
+        <li><b>What is counted:</b> the page, the button you tap, your screen size, and the website you came from.</li>
+        <li><b>Do Not Track is respected.</b> If your browser asks not to be counted, nothing is sent.</li>
+      </ul>
+      <p class="tag">The counter is <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. It does not keep your IP address.</p>
+    </section>
+
+    <h2>Full credits and licences</h2>
+    <details>
+      <summary>Show the exact credit for each source</summary>
+      <div id="credits"><p>Loading…</p></div>
+    </details>
+    <details id="photos">
+      <summary>Show every mushroom photo credit</summary>
+      <p>We only use photos with a CC0, CC BY, CC BY-SA or CC BY-NC licence.</p>
+      <ul id="photo-credits" class="credits"><li>Loading…</li></ul>
+    </details>
+  </main>
+  <script type="module" src="/src/about.ts"></script>
+</body>
+</html>
