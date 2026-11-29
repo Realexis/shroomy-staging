@@ -75,6 +75,8 @@ export const SHADE_STOPS: [number, string][] = [[0, "#f1e3b5"], [35, "#b9c98f"],
 /** From this zoom the 50 m shade squares cover the forest (they fade in from 11.5). */
 export const SHADE_ZOOM = 12;
 
+const WEATHER_CREDIT = "Weather: Open-Meteo.com (CC BY 4.0)";
+const TREE_CREDIT = "Tree mix: our own tree map (Copernicus Sentinel-2 2025, CLMS 2024, Meta/WRI CHMv2, GBIF)";
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function ramp(prop: ExpressionSpecification, stops: [number, string][]): ExpressionSpecification {
@@ -134,7 +136,7 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
   }, firstSymbol);
 
   // Rain replay: the 30 days of rain load only when the replay is first opened (setRainData).
-  map.addSource("rain", { type: "geojson", data: EMPTY, attribution: "Weather: Open-Meteo.com (CC BY 4.0)" });
+  map.addSource("rain", { type: "geojson", data: EMPTY, attribution: WEATHER_CREDIT });
   map.addLayer({
     id: "rain-fill", type: "fill", source: "rain",
     layout: { visibility: v.mode === "replay" ? "visible" : "none" },
@@ -146,7 +148,9 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
   const SEL_CORE = theme === "dark" ? "#ffffff" : "#1b2620";
   const selW = (a: number, b: number) => ["interpolate", ["linear"], ["zoom"], 7, a, 12, b] as unknown as ExpressionSpecification;
   map.addSource("cells", { type: "vector", url: `pmtiles://${urls.cells}`,
-    attribution: "Copernicus Land Monitoring Service · EEA" });
+    // STAGING: the score reads our own tree map and the weather, so both are credited here (the 2018 forest map
+    // still decides which squares are forest). Same wording as the trees / rain sources, so they show once.
+    attribution: `Forest squares: Copernicus Land Monitoring Service 2018 · EEA | ${TREE_CREDIT} | ${WEATHER_CREDIT}` });
   map.addLayer({
     id: "cells-fill", type: "fill", source: "cells", "source-layer": "cells",
     filter: ["all", ["==", ["get", "closed"], 0], ["==", ["get", "g"], 1]],
@@ -169,7 +173,7 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
   // STAGING: the Tree map (hidden until its button is chosen)
   if (urls.trees) {
     map.addSource("trees", { type: "vector", url: `pmtiles://${urls.trees}`,
-      attribution: "Tree map: ShroomyMap, from Copernicus Sentinel-2 2025, CLMS 2024, Meta/WRI CHMv2, GBIF" });
+      attribution: TREE_CREDIT });
     const t0: TreeView = v.tree ?? { group: "mix", minCover: 10, opacity: 0.85, forestOnly: false };
     map.addLayer({
       id: "trees-fill", type: "fill", source: "trees", "source-layer": "trees",
