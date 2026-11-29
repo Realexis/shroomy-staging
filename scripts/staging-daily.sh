@@ -63,7 +63,12 @@ say "code: $(git -C "$ROOT" log -1 --format='%h %s')"
 
 # 1-2. data
 (cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed (live not published yet?)"
-(cd "$ROOT/pipeline" && uv run python ../scripts/lab-heat50.py) || fail "50 m map step failed"
+# The 50 m close-up is a nice-to-have: if it fails (e.g. the disk is full), publish without it. The site then shows the
+# plain 50 m shade squares close up (main.ts uses heat50 only when it matches today's update).
+(cd "$ROOT/pipeline" && uv run python ../scripts/lab-heat50.py) || {
+  say "⚠ 50 m close-up map failed (disk full?): publishing without it today"
+  osascript -e 'display notification "50 m close-up skipped today (disk full?)" with title "Shroomy STAGING"' >/dev/null 2>&1 || true
+}
 
 # 3. build: Greek first (into el/, reads the English build's data with VITE_FILES_BASE=../), then English
 DIST="$ROOT/web/dist"; EL="$WORK/dist-el"
