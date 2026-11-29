@@ -30,13 +30,19 @@ function treeColor(t: TreeView): ExpressionSpecification {
     const ch = (i: number) => ["/", ["+", ["*", num("p"), TREE_COLOURS.p[i]], ["*", num("o"), TREE_COLOURS.o[i]], ["*", num("x"), TREE_COLOURS.x[i]]], 100];
     return ["rgb", ch(0), ch(1), ch(2)] as unknown as ExpressionSpecification;
   }
-  return ramp(num(t.group) as unknown as ExpressionSpecification, [[0, "#f3efe4"], [100, treeHex(t.group)]]);
+  return ramp(num(t.group) as unknown as ExpressionSpecification, treeStops(t.group));
+}
+/** One group alone: pale tint at 0%, the full colour from 30% (small shares still show), darker at 100%. */
+export function treeStops(g: Exclude<TreeGroup, "mix">): [number, string][] {
+  const c = TREE_COLOURS[g];
+  const hex = (k: number, toWhite: boolean) => `#${c.map((v) => Math.round(toWhite ? v + (255 - v) * k : v * k).toString(16).padStart(2, "0")).join("")}`;
+  return [[0, hex(0.7, true)], [30, treeHex(g)], [100, hex(0.6, false)]];
 }
 function treeOpacity(t: TreeView): ExpressionSpecification {
   // all groups: denser forest = more solid; one group: a bigger share of that group = more solid
   const e = t.group === "mix"
     ? ["interpolate", ["linear"], num("c"), 10, 0.35, 60, 0.95]
-    : ["interpolate", ["linear"], num(t.group), 5, 0.3, 100, 0.95];
+    : ["interpolate", ["linear"], num(t.group), 5, 0.55, 30, 0.95];
   return ["*", e, t.opacity] as unknown as ExpressionSpecification;
 }
 function treeFilter(t: TreeView): ExpressionSpecification {
