@@ -43,6 +43,11 @@ const STAGING_LABEL = {
   en: ["STAGING – test copy", "A test copy of ShroomyMap. Changes are tried here before they go live."],
   el: ["STAGING – δοκιμαστικό αντίγραφο", "Δοκιμαστικό αντίγραφο του ShroomyMap. Εδώ δοκιμάζουμε τις αλλαγές πριν περάσουν στον κανονικό ιστότοπο."],
 };
+// UX TEST copy (VITE_UX=1, realexis.github.io/shroomy-ux): same label, its own wording.
+const UX_LABEL = {
+  en: ["UX TEST – test copy", "A test copy of ShroomyMap for trying layout and design changes. Not the live site."],
+  el: ["UX TEST – δοκιμαστικό αντίγραφο", "Δοκιμαστικό αντίγραφο του ShroomyMap για δοκιμές στη διάταξη και στην εμφάνιση. Δεν είναι ο κανονικός ιστότοπος."],
+};
 function pageLanguage(lang: string, noindex: boolean, siteUrl: string, staging = false): Plugin {
   const squash = (s: string) => s.replace(/\s+/g, " ");
   return {
@@ -68,7 +73,7 @@ function pageLanguage(lang: string, noindex: boolean, siteUrl: string, staging =
         if (noindex) out = out.replace("<head>", '<head>\n  <meta name="robots" content="noindex, nofollow" />');
         // STAGING (VITE_STAGING=1): a small label on top of every page, so a test copy is never taken for the live site.
         if (staging) {
-          const [label, tip] = STAGING_LABEL[lang === "el" ? "el" : "en"];
+          const [label, tip] = (process.env.VITE_UX === "1" ? UX_LABEL : STAGING_LABEL)[lang === "el" ? "el" : "en"];
           out = out.replace(/<body([^>]*)>/, `<body$1>\n  <div class="staging-strip" role="note" title="${tip}">${label}</div>`);
         }
         return out;
