@@ -10,12 +10,12 @@ const P = T.panel;
 const REPLAY_DAYS = 30;
 /** Island average per day for each thing the replay can show (null = not in the data). */
 export type ReplayData = Record<ReplayLayer, number[] | null>;
-const LAYERS: { id: ReplayLayer; label: string; icon: string; color: string; fromZero: boolean; avg: (v: number) => string; tip: string }[] = [
+const LAYERS: { id: ReplayLayer; label: string; icon: string; color: string; fromZero: boolean; avg: (v: number) => string; tip: string; iconOnly?: boolean }[] = [
+  // STAGING: the growing-conditions score every 2 weeks over the last 12 months (meta.history). First, icon only (Real).
+  { id: "year", icon: "🍄", color: "#e3a24a", fromZero: true, iconOnly: true, ...P.layers.year },
   { id: "rain", icon: "🌧", color: "#4f97d1", fromZero: true, ...P.layers.rain },
   { id: "temp", icon: "🌡", color: "#e08a3c", fromZero: false, ...P.layers.temp },
   { id: "soil", icon: "💧", color: "#58a593", fromZero: false, ...P.layers.soil },
-  // STAGING: the growing-conditions score, every 2 weeks over the last 12 months (meta.history)
-  { id: "year", icon: "🍂", color: "#e3a24a", fromZero: true, ...P.layers.year },
 ];
 
 export interface PanelHooks {
@@ -270,7 +270,7 @@ export class Panel {
     const year = this.layer === "year" && !!this.meta.history;
     const n = this.n;
     const seg = tabs.length < 2 ? "" : `<div class="seg" role="group" aria-label="${P.segLabel}">${tabs.map((l) =>
-      `<button type="button" data-layer="${l.id}" data-tip="${l.tip}"><span aria-hidden="true">${l.icon}</span> ${l.label}</button>`).join("")}</div>`;
+      `<button type="button" data-layer="${l.id}" data-tip="${l.tip}"${l.iconOnly ? ` class="icon-only" aria-label="${l.label}"` : ""}><span aria-hidden="true">${l.icon}</span>${l.iconOnly ? "" : ` ${l.label}`}</button>`).join("")}</div>`;
     return `${back}
       <div class="replay" id="replay">
         <h2 class="panel-h">${year ? P.yearTitle : P.replayTitle}</h2>

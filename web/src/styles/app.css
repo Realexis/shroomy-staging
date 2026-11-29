@@ -411,3 +411,5 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 .tree-key { gap: 10px; justify-content: flex-start; }
 .tree-key span { display: inline-flex; align-items: center; gap: 4px; }
 .tree-key .tree-dot { display: inline-block; }
+/* STAGING: the Year replay button is just a mushroom (Real), first in the row. */
+.seg button.icon-only { flex: 0 0 auto; padding: 6px 14px; font-size: 1.25rem; }

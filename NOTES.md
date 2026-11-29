@@ -64,7 +64,7 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   forest square could get wrong tree cover / mix from a bad pixel. Check this too.
 
 ## 2026-11-29: Year replay (Real's ask: "mushroom weather history")
-- 4th replay button **🍂 Year**: the growing-conditions score (same score and colours as today's map) every 2 weeks
+- Replay button **🍄** (icon only, first in the row; Real changed it from "🍂 Year"): the growing-conditions score (same score and colours as today's map) every 2 weeks
   over the last 12 months: 27 frames, 52 weeks ago → today. Rain, Temperature, Soil unchanged (30 days).
 - History store `data/staging/score_history.npz` (private): one score per forest square per day.
   - Past days (13 Nov 2025 → 28 Nov 2026) computed once from the lab's saved weather (same model, 128 points), same
