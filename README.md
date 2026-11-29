@@ -35,6 +35,14 @@ Live's rain memory starts on 12 Oct, after this autumn's first soaking rain (~1 
 published past rain each day (`data/staging/rain_live.npz`) and fills the days before it from the lab's saved
 weather (same model, 128 points): `uv run python -m shroomy.staging.rain --backfill ../../shroomy-rnd`.
 
+## Daily robot
+Timed job `local.shroomy.staging-daily` runs `~/Library/Application Support/shroomy-staging-robot/repo/scripts/staging-daily.sh`
+at **07:20, 09:20, 13:20, 19:20** Cyprus time (30 min after live's robot). It takes the newest `main` from this repo,
+builds, checks, and pushes `gh-pages` of THIS repo only (push guard: it stops if any address is not
+`Realexis/shroomy-staging`). Log: `~/Library/Application Support/shroomy-staging-robot/run.log`.
+Set up / repair: `bash scripts/staging-robot-setup.sh`. Off: `launchctl bootout gui/$(id -u)/local.shroomy.staging-daily`.
+A manual run from this folder needs `MANUAL=1`.
+
 ## Run
     cd pipeline && uv run python -m shroomy.staging.build      # data (needs today's live update)
     uv run python ../scripts/lab-heat50.py                     # 50 m close-up map

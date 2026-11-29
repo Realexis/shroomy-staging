@@ -13,14 +13,28 @@
 # It never writes to the live repos (Realexis/shroomy, cyprus-mushroom-finder) or the lab.
 set -euo pipefail
 export PATH="$HOME/Library/pnpm/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+main() {
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$ROOT/data/staging"
+ROBOT="$HOME/Library/Application Support/shroomy-staging-robot"
+# The ONLY place this script may ever push. Anything else stops it (Real, 29 Nov 2026).
 SITE_REPO=https://github.com/Realexis/shroomy-staging.git
 SITE=https://realexis.github.io/shroomy-staging/
 TODAY=$(TZ=Asia/Nicosia date +%F)
 mkdir -p "$WORK"
 say() { echo "$(date '+%F %T') $*"; }
 fail() { say "✗ $*"; osascript -e "display notification \"$*\" with title \"Shroomy STAGING update failed\"" >/dev/null 2>&1 || true; exit 1; }
+
+# Runs from the robot's own copy (the timed job). A run from the Desktop folder needs MANUAL=1, so the two
+# copies never publish against each other by accident.
+case "$ROOT" in "$ROBOT"/*) ;; *) [ -n "${MANUAL:-}" ] || fail "run the robot's copy ($ROBOT/repo), or set MANUAL=1" ;; esac
+
+# Push guard: this copy's code must come from the staging repo, and the site clone must point at it.
+only_staging() {   # $1 = a git folder; fails unless EVERY push address is the staging repo
+  local urls; urls=$(git -C "$1" remote -v | awk '{print $2}' | sort -u)
+  [ "$urls" = "$SITE_REPO" ] || fail "push guard: $1 points at '$urls', not $SITE_REPO. Stopped."
+}
+only_staging "$ROOT"
 
 LOCK="$WORK/lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
@@ -29,6 +43,23 @@ fi
 trap 'rm -rf "$LOCK"' EXIT
 if [ -z "${FORCE:-}" ] && [ "$(cat "$WORK/last_ok" 2>/dev/null)" = "$TODAY" ]; then say "already published for $TODAY"; exit 0; fi
 say "▶ Shroomy STAGING update for $TODAY"
+
+# Newest saved code from the staging repo (branch main). If GitHub can't be reached, use the code already here.
+if [ -n "${ROBOT_RUN:-1}" ] && case "$ROOT" in "$ROBOT"/*) true ;; *) false ;; esac; then
+  WAS=$(git -C "$ROOT" rev-parse HEAD)
+  if git -C "$ROOT" fetch -q origin main 2>/dev/null; then
+    git -C "$ROOT" merge -q --ff-only FETCH_HEAD || fail "the robot's copy has its own changes, cannot take the new code"
+    if [ "$WAS" != "$(git -C "$ROOT" rev-parse HEAD)" ] && [ -z "${STAGING_RESTARTED:-}" ]; then
+      say "new code, starting again with it"; rm -rf "$LOCK"; trap - EXIT
+      STAGING_RESTARTED=1 exec /bin/bash "$0" "$@"
+    fi
+  else
+    say "could not reach GitHub for new code, using the code already here"
+  fi
+  only_staging "$ROOT"
+fi
+say "code: $(git -C "$ROOT" log -1 --format='%h %s')"
+(cd "$ROOT/pipeline" && uv sync -q) || fail "could not set up the Python tools"
 
 # 1-2. data
 (cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed (live not published yet?)"
@@ -51,6 +82,7 @@ bash "$ROOT/scripts/staging-check.sh" "$DIST" || fail "staging check failed"
 # 5. publish (the site branch only; a local clone in data/staging/site)
 CLONE="$WORK/site"
 if [ ! -d "$CLONE/.git" ]; then rm -rf "$CLONE"; git clone -q --filter=blob:none --branch gh-pages "$SITE_REPO" "$CLONE"; fi
+only_staging "$CLONE"
 cd "$CLONE"
 for try in 1 2 3; do
   git fetch -q origin gh-pages
@@ -61,9 +93,12 @@ for try in 1 2 3; do
   if git diff --cached --quiet; then say "nothing new to publish"; break; fi
   git -c user.name="$(git -C "$ROOT" config user.name)" -c user.email="$(git -C "$ROOT" config user.email)" \
     commit -q -m "Staging: daily update $TODAY"
-  if git push -q origin HEAD:gh-pages; then say "✓ published"; break; fi
+  only_staging "$CLONE"
+  if git push -q "$SITE_REPO" HEAD:gh-pages; then say "✓ published"; break; fi
   [ "$try" = 3 ] && fail "could not push to the staging site"
   sleep 20
 done
 echo "$TODAY" > "$WORK/last_ok"
 say "✓ done: $SITE"
+}
+main "$@"
