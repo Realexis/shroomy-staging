@@ -112,3 +112,4 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - Never online. Code saved as a patch + notes + one picture in `docs/archive/shade-layer/` (how to bring it back there).
 - The local copy `shroomy-shade` (646 MB incl. copied tools, 73 MB data, 22.9 MB shade tiles) was deleted.
 - 20:21 (Real): credit line smaller (9 px), bottom right under the location button; new 🏠 'whole island' button bottom left (computers: beside the location button) zooms back to the start view.
+- 20:24 (Real): 🏠 now returns to exactly the opening view (saved centre + zoom), not a new fit around the panel.
