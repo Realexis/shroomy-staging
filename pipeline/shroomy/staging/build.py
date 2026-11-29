@@ -130,7 +130,11 @@ def first_rain(props, rows, cols, g, meta, C):
     first_date = np.where(age[:, 0] >= 0, age[:, 0], -1)
     sources = {"backfill_until": str(bf["dates"][bf_days[-1]]) if bf_days else None, "live_from": first_live,
                "counted_from": dates[0] if dates[0] > start else start}
-    return age, first_date, sources
+    # Season replay: the first soaking rain as a day number from the season start (1 Sep = 0), -1 = none yet today
+    s0 = dates.index(start) if start in dates else 0
+    fr = np.where(age[:, 0] >= 0, (t0 - age[:, 0]) - s0, -1)
+    sources["season_days"] = t0 - s0 + 1                               # 1 Sep .. today
+    return age, first_date, sources, fr
 
 
 def troodos_first_rain(age0, props, rows, g, today):
@@ -171,7 +175,7 @@ def main():
     # WHEN: season x altitude + first-rain window
     band = props["band"].to_numpy().astype(int)
     season = np.stack([F.season_factor(int(d[5:7]), band, S["score"]["season_altitude"]) for d in dates8], axis=1)
-    age, first_age0, rain_src = first_rain(props, rows, cols, g, meta, Cw)
+    age, first_age0, rain_src, fr = first_rain(props, rows, cols, g, meta, Cw)
     f_first = WN.window(age, Cw)
     when = WN.when_score(season, f_first)
     score = WN.map_score(where, when, Cw)
@@ -214,6 +218,7 @@ def main():
                 pr[k] = int(v)
         pr.update({f"s{k}": (int(round(score[i, k])) if np.isfinite(score[i, k]) else None) for k in range(N_DAYS)})
         pr.update({f"a{k}": int(age[i, k]) for k in range(N_DAYS)})
+        pr["fr"] = int(fr[i])                                         # season replay: first-rain day from 1 Sep
         feats.append({"type": "Feature", "properties": pr, "geometry": {"type": "Polygon", "coordinates": [list(zip(xs, ys))]}})
     gj = PUBLIC / "cells.geojson"
     _write_geojson(gj, feats)
@@ -239,6 +244,23 @@ def main():
                        "full_from": Cw["wait_days"] + Cw["rise_days"], "full_to": Cw["full_to_day"],
                        "fade": Cw["fade_days"], "season_starts": Cw["season_starts"], "troodos": tro, **rain_src}
     m["clock"] = {**meta["clock"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
+    # Season replay (4th replay button): 1 Sep .. today. The map works WHEN out per square from "fr" (cells) and
+    # this table; the island average per day draws the timeline bars.
+    start = WN.season_start(today, Cw["season_starts"])
+    nd = rain_src["season_days"]
+    tab = S["score"]["season_altitude"]
+    mon = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    gi = np.nonzero(general)[0]
+    island = []
+    for k in range(nd):
+        d = WN.iso_plus(start, k)
+        ag = np.where((fr[gi] >= 0) & (fr[gi] <= k), k - fr[gi], -1)
+        sea = F.season_factor(int(d[5:7]), band[gi], tab)
+        island.append(round(float(np.mean(WN.when_score(sea, WN.window(ag, Cw)))) * 100, 1))
+    m["season_replay"] = {"start": start, "days": nd, "island": island,
+                          "table": {b: [tab[b][x] for x in mon] for b in ("low", "mid", "high")},
+                          "window": [Cw["wait_days"], Cw["wait_days"] + Cw["rise_days"], Cw["full_to_day"],
+                                     Cw["full_to_day"] + Cw["fade_days"]]}
     m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
     m["credits"] = public_credits(config.load("sources"))
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))
