@@ -47,7 +47,7 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - New button **🌲 Tree map** under "Weather replay": our own tree map (Canopy Atlas 2025) as 250 m squares,
   every square with 10%+ tree cover (48,908). Same tree file as the score, so the one-file swap updates it too.
 - Colours: **pine green #1f7a4d, oak gold #e3a21a, other trees violet #7e57c2**; "All" blends them by each square's mix.
-- Controls: All / Pine / Oak / Other (isolate one group), "Tree cover at least" slider (10–80%), "Colour strength"
+- Controls: All / Pine / Oak / Other (isolate one group), "Density" slider (10–80%, Real renamed it: hides thinner woods), "Colour strength"
   slider, "Only the map's forest squares" switch; tap or hover a square for its cover and pine / oak / other shares.
 - Data: `web/public/data/trees.pmtiles` (~3.8 MB), made by `pipeline/shroomy/staging/trees.py` in the daily build.
 
