@@ -33,6 +33,7 @@ from ..score import where as WH
 from ..score.downscale import Interpolator
 from . import rain as RAIN
 from . import trees as TREES
+from . import history as HIST
 
 LIVE = "https://shroomymap.cy/"
 LIVE_DIR = config.DATA / "staging" / "live"
@@ -222,6 +223,9 @@ def main():
     gj.unlink()
     # STAGING: the Tree map view (our own tree map, 250 m)
     tree_info = TREES.export(PUBLIC, g, rows[general], cols[general])
+    # STAGING: the Year replay (last 12 months, every 2 weeks): keep today's score, write the frames
+    HIST.add_today(rows[general], cols[general], today, score[general, 0])
+    hist_info = HIST.export(PUBLIC, g, rows[general], cols[general], today)
 
     # meta: live's, with the new score described
     tro = troodos_first_rain(first_age0, props, rows, g, today)
@@ -245,6 +249,7 @@ def main():
     m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
     m["credits"] = public_credits(config.load("sources"))
     m["tree_map"] = tree_info
+    m["history"] = hist_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))
 
     say(f"score today: median {np.nanmedian(score[:, 0]):.0f}, 90th {np.nanpercentile(score[:, 0], 90):.0f}, "

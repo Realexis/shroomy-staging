@@ -95,7 +95,8 @@ async function main() {
   const urls = { terrain: v(pmtiles("tiles/terrain.pmtiles")), cells: v(pmtiles("data/cells.pmtiles")),
     reserves: abs("data/reserves.geojson"), shade: hasShade ? v(pmtiles("tiles/shade50.pmtiles")) : undefined,
     heat: heat ? v(pmtiles("data/heat50.pmtiles")) : undefined,
-    trees: meta.tree_map ? v(pmtiles("data/trees.pmtiles")) : undefined };      // STAGING: the Tree map
+    trees: meta.tree_map ? v(pmtiles("data/trees.pmtiles")) : undefined,
+    history: meta.history ? v(pmtiles("data/history.pmtiles")) : undefined };  // STAGING: the Year replay      // STAGING: the Tree map
 
   const map = new maplibregl.Map({
     container: "map",
@@ -214,7 +215,8 @@ async function main() {
         }
         return n.every((c) => c > 0) ? sum.map((x, k) => x / n[k]) : null;
       };
-      return { rain: mean("d") ?? new Array(30).fill(0), temp: mean("t"), soil: mean("m") };
+      return { rain: mean("d") ?? new Array(30).fill(0), temp: mean("t"), soil: mean("m"),
+        year: meta.history ? meta.history.island.map((x) => x ?? NaN) : null };
     },
     onCardClosed: () => { picked = null; applySelection(); },
     openSpecies,

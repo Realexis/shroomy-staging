@@ -58,7 +58,7 @@ export function setTreeView(map: MlMap, t: TreeView) {
   map.setFilter("trees-fill", treeFilter(t));
 }
 /** What the replay shows, day by day, for each ~3 km weather square. */
-export type ReplayLayer = "rain" | "temp" | "soil";
+export type ReplayLayer = "rain" | "temp" | "soil" | "year";   // STAGING: "year" = the score, every 2 weeks, 12 months
 
 // Score colours: calm at the low end, warm glow at the top. Lite: brighter top than V5
 // (V5: 70 #d9b44a, 85 #ee8e4a, 100 #ff6a4d), so "Good" and "Very good" stand out.
@@ -86,10 +86,15 @@ const cellColor = (v: View) => ramp(["to-number", ["get", `s${v.day}`], 0], SCOR
 export const TEMP_STOPS: [number, string][] = [[0, "#2b4c9b"], [8, "#6fa8dc"], [13, "#f3ecd2"], [18, "#f6c177"], [23, "#e07b39"], [30, "#a3261a"]];
 /** Water in the top 7 cm of soil (% of volume): dry = sand, wet = deep blue-green. */
 export const SOIL_STOPS: [number, string][] = [[5, "#ead9b0"], [15, "#b9cf8f"], [25, "#58a593"], [35, "#2a6f97"], [45, "#173a6b"]];
-const REPLAY: Record<ReplayLayer, { prop: string; stops: [number, string][] }> = {
+const REPLAY: Record<Exclude<ReplayLayer, "year">, { prop: string; stops: [number, string][] }> = {
   rain: { prop: "d", stops: RAIN1_STOPS }, temp: { prop: "t", stops: TEMP_STOPS }, soil: { prop: "m", stops: SOIL_STOPS },
 };
+/** STAGING, the Year replay: frame k of history.pmtiles (y0 = 52 weeks ago .. y26 = today), the map's own colours. */
+const yearVal = (k: number) => ["to-number", ["get", `y${k}`], 0] as unknown as ExpressionSpecification;
+const yearColor = (k: number) => ramp(yearVal(k), SCORE_STOPS);
+const yearOpacity = (k: number) => ["case", ["has", `y${k}`], ["interpolate", ["linear"], yearVal(k), 0, 0.62, 50, 0.7, 65, 0.85, 80, 0.95], 0] as unknown as ExpressionSpecification;
 const rainColor = (v: View): ExpressionSpecification => {
+  if (v.layer === "year") return ramp(0 as unknown as ExpressionSpecification, RAIN1_STOPS);
   const { prop, stops } = REPLAY[v.layer];
   const val = ["at", v.replayIndex, ["get", prop]] as unknown as ExpressionSpecification;
   if (v.layer === "rain") return ramp(["to-number", val, 0], stops);
@@ -109,7 +114,7 @@ function hatch(theme: Theme): ImageData {
   return g.getImageData(0, 0, s, s);
 }
 
-export interface LayerUrls { terrain: string; reserves: string; cells: string; shade?: string; trees?: string;
+export interface LayerUrls { terrain: string; reserves: string; cells: string; shade?: string; trees?: string; history?: string;
   heat?: string; }                     // Lab: the 50 m heat map picture (scripts/lab-heat50.py)
 
 export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) {
@@ -152,6 +157,15 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
         ? ["interpolate", ["linear"], ["zoom"], 11.5, cellOpacity(v), 12.3, 0] as unknown as ExpressionSpecification
         : cellOpacity(v) },
   }, firstSymbol);
+  // STAGING: the Year replay (hidden until its button is chosen; its file loads only then)
+  if (urls.history) {
+    map.addSource("history", { type: "vector", url: `pmtiles://${urls.history}` });
+    map.addLayer({
+      id: "history-fill", type: "fill", source: "history", "source-layer": "history",
+      layout: { visibility: "none" },
+      paint: { "fill-color": yearColor(26), "fill-opacity": yearOpacity(26), "fill-antialias": false },
+    }, firstSymbol);
+  }
   // STAGING: the Tree map (hidden until its button is chosen)
   if (urls.trees) {
     map.addSource("trees", { type: "vector", url: `pmtiles://${urls.trees}`,
@@ -227,7 +241,12 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
 export function applyView(map: MlMap, v: View) {
   const replay = v.mode === "replay";
   const other = v.mode !== "conditions";                              // the replay or (STAGING) the tree map
-  map.setLayoutProperty("rain-fill", "visibility", replay ? "visible" : "none");
+  const year = replay && v.layer === "year" && !!map.getLayer("history-fill");
+  if (map.getLayer("history-fill")) {
+    map.setLayoutProperty("history-fill", "visibility", year ? "visible" : "none");
+    if (year) { map.setPaintProperty("history-fill", "fill-color", yearColor(v.replayIndex)); map.setPaintProperty("history-fill", "fill-opacity", yearOpacity(v.replayIndex)); }
+  }
+  map.setLayoutProperty("rain-fill", "visibility", replay && !year ? "visible" : "none");
   map.setLayoutProperty("cells-fill", "visibility", other ? "none" : "visible");
   if (map.getLayer("trees-fill")) {
     map.setLayoutProperty("trees-fill", "visibility", v.mode === "trees" ? "visible" : "none");
@@ -237,12 +256,16 @@ export function applyView(map: MlMap, v: View) {
   for (const id of ["shade-fill", "terrain-detail", "heat50"]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", other || (heat && id === "terrain-detail") ? "none" : "visible");
   }
-  if (replay) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+  if (replay && !year) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
 }
 
 /** Fast path for the rain replay: only the colour changes. */
 export function setReplayFrame(map: MlMap, v: View) {
-  map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+  const year = v.layer === "year" && !!map.getLayer("history-fill");
+  const shown = !!map.getLayer("history-fill") && map.getLayoutProperty("history-fill", "visibility") === "visible";
+  if (year !== shown) { applyView(map, v); return; }                  // switched between Year and the weather squares
+  if (year) { map.setPaintProperty("history-fill", "fill-color", yearColor(v.replayIndex)); map.setPaintProperty("history-fill", "fill-opacity", yearOpacity(v.replayIndex)); }
+  else map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
 }
 
 export function setRainData(map: MlMap, rain: GeoJSON.FeatureCollection) {

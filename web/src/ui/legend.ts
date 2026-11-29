@@ -8,6 +8,7 @@ const REPLAY_KEY = {
   rain: { ...L.rain, stops: RAIN1_STOPS.slice(1) },
   temp: { ...L.temp, stops: TEMP_STOPS },
   soil: { ...L.soil, stops: SOIL_STOPS },
+  year: { ...L.year, stops: SCORE_STOPS },
 };
 
 function gradient(stops: [number, string][]) {

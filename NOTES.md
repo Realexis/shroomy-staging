@@ -62,3 +62,13 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   new file for squares in the sea before swapping it in. Possible simple fix: drop tree squares that are not on land.
 - The score is probably not affected much: it only colours the map's forest squares (all on land), but a coastal
   forest square could get wrong tree cover / mix from a bad pixel. Check this too.
+
+## 2026-11-29: Year replay (Real's ask: "mushroom weather history")
+- 4th replay button **🍂 Year**: the growing-conditions score (same score and colours as today's map) every 2 weeks
+  over the last 12 months: 27 frames, 52 weeks ago → today. Rain, Temperature, Soil unchanged (30 days).
+- History store `data/staging/score_history.npz` (private): one score per forest square per day.
+  - Past days (13 Nov 2025 → 28 Nov 2026) computed once from the lab's saved weather (same model, 128 points), same
+    maths as today's score: `uv run python -m shroomy.staging.history --backfill ../../shroomy-rnd`. Copied to the robot.
+  - Every daily build adds today's score (live's weather), so the frames fill with live's own weather from now on.
+- Web file `history.pmtiles` (~6.5 MB, loads only when Year is opened). Island average by frame: Dec 2025 30 →
+  Jan 2026 57 → summer 16 → Nov 2026 45.
