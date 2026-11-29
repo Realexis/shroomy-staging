@@ -50,3 +50,15 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - Controls: All / Pine / Oak / Other (isolate one group), "Tree cover at least" slider (10–80%), "Colour strength"
   slider, "Only the map's forest squares" switch; tap or hover a square for its cover and pine / oak / other shares.
 - Data: `web/public/data/trees.pmtiles` (~3.8 MB), made by `pipeline/shroomy/staging/trees.py` in the daily build.
+
+## 2026-11-29: KNOWN PROBLEM: tree squares in the sea (to fix later)
+- Real spotted it on the Tree map: some tree squares sit **in the sea**, off the coast. Seen off the north coast of
+  Akamas / Polis bay (small green patches a few km offshore), west of the Akamas tip, and south of Paphos near the coast.
+- So something is wrong in the tree data or how it is placed. Not investigated yet. Things to check then:
+  1. sea pixels with tree cover in the 10 m file (no land mask before the 250 m summary)?
+  2. a shift between the tree map's grid and the map's grid?
+  3. satellite artefacts (sun glint, waves, clouds) read as trees?
+- **Plan (Real):** fix it after the new, more detailed multi-year tree map arrives (another chat is making it). Check the
+  new file for squares in the sea before swapping it in. Possible simple fix: drop tree squares that are not on land.
+- The score is probably not affected much: it only colours the map's forest squares (all on land), but a coastal
+  forest square could get wrong tree cover / mix from a bad pixel. Check this too.
