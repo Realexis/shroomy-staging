@@ -164,7 +164,7 @@ export const en = {
     yearTitle: "Replay: growing conditions, last 12 months",
     yearStart: "12 months ago",
     weeksAgo: (n: number) => `· ${n} weeks ago`,
-    yearNote: "Every 2 weeks, the same score as today's map. Days before 29 Nov 2026 use our saved records of the same weather model. Conditions only.",
+    yearNote: "Every 2 weeks: the same score as today's map, worked out from saved weather.",
     pause: "❚❚ Pause", play: "▶ Play",
     pauseLabel: "Pause the rain replay", playLabel: "Play the rain replay",
     today: "· today",
