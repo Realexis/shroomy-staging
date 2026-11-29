@@ -113,3 +113,9 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - The local copy `shroomy-shade` (646 MB incl. copied tools, 73 MB data, 22.9 MB shade tiles) was deleted.
 - 20:21 (Real): credit line smaller (9 px), bottom right under the location button; new 🏠 'whole island' button bottom left (computers: beside the location button) zooms back to the start view.
 - 20:24 (Real): 🏠 now returns to exactly the opening view (saved centre + zoom), not a new fit around the panel.
+
+## 2026-11-29 20:30: BACKUP (Real: "I really like what we have now")
+- GitHub tags: code `backup-2026-11-29`, published site `site-backup-2026-11-29` (kept after the weekly history reset).
+- Local backup (81 MB): `~/Desktop/WORK/Claude_Code/backups/shroomy-staging-2026-11-29/` = `code.bundle` (main + tags),
+  `site.bundle` (the site as online), `private-data/` (tree map, heights, rain memory, year history), `README.md` (restore).
+  Both bundles tested: they clone and open.
