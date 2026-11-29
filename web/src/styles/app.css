@@ -309,7 +309,9 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 /* ---------------------------------------------------------------- narrow phones */
 @media (max-width: 899px) {
   /* The open card explains its own colour: give the map back the space. */
-  .stage:has(.sheet[data-view="card"]) .map-legend { display: none; }
+  /* UX (Real, 29 Nov 2026): only while the card is UP; tucked away, the map and its key are back in view. */
+  .map-legend { transition: opacity 0.2s ease, visibility 0.2s; }
+  .stage:has(.sheet[data-view="card"]:not(.tucked)) .map-legend { opacity: 0; visibility: hidden; }
 }
 @media (max-width: 420px) {
   .topbar { gap: 6px; padding: 6px 8px 6px 10px; }
