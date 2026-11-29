@@ -32,6 +32,7 @@ from ..score import when as WN
 from ..score import where as WH
 from ..score.downscale import Interpolator
 from . import rain as RAIN
+from . import trees as TREES
 
 LIVE = "https://shroomymap.cy/"
 LIVE_DIR = config.DATA / "staging" / "live"
@@ -219,6 +220,8 @@ def main():
     _write_geojson(gj, feats)
     write_pmtiles(gj, PUBLIC / "cells.pmtiles", "cells", 6, 13)
     gj.unlink()
+    # STAGING: the Tree map view (our own tree map, 250 m)
+    tree_info = TREES.export(PUBLIC, g, rows[general], cols[general])
 
     # meta: live's, with the new score described
     tro = troodos_first_rain(first_age0, props, rows, g, today)
@@ -241,6 +244,7 @@ def main():
     m["clock"] = {**meta["clock"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
     m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
     m["credits"] = public_credits(config.load("sources"))
+    m["tree_map"] = tree_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))
 
     say(f"score today: median {np.nanmedian(score[:, 0]):.0f}, 90th {np.nanpercentile(score[:, 0], 90):.0f}, "

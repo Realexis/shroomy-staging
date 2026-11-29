@@ -42,3 +42,11 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 ## Rule (Real, 29 Nov 2026)
 - **Staging only gets changes that come from the tournaments or that Real asks for directly.** No extra ideas built
   without being asked; suggest them in words only.
+
+## 2026-11-29: Tree map view (Real's ask)
+- New button **🌲 Tree map** under "Weather replay": our own tree map (Canopy Atlas 2025) as 250 m squares,
+  every square with 10%+ tree cover (48,908). Same tree file as the score, so the one-file swap updates it too.
+- Colours: **pine green #1f7a4d, oak gold #e3a21a, other trees violet #7e57c2**; "All" blends them by each square's mix.
+- Controls: All / Pine / Oak / Other (isolate one group), "Tree cover at least" slider (10–80%), "Colour strength"
+  slider, "Only the map's forest squares" switch; tap or hover a square for its cover and pine / oak / other shares.
+- Data: `web/public/data/trees.pmtiles` (~3.8 MB), made by `pipeline/shroomy/staging/trees.py` in the daily build.

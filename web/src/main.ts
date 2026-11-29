@@ -9,7 +9,7 @@ import "./styles/app.css";
 import * as maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import { fileUrl, pmtiles } from "./map/files";
-import { addOverlays, applyView, setRainData, setReplayFrame, setSelection } from "./map/layers";
+import { addOverlays, applyView, setRainData, setReplayFrame, setSelection, setTreeView } from "./map/layers";
 import { baseStyle } from "./map/style";
 import { Panel } from "./ui/controls";
 import { loadCellDetail, words, type CellsIndex, type Meta } from "./ui/card";
@@ -94,7 +94,8 @@ async function main() {
   const v = (p: string) => `${abs(p)}?v=${ver}`;
   const urls = { terrain: v(pmtiles("tiles/terrain.pmtiles")), cells: v(pmtiles("data/cells.pmtiles")),
     reserves: abs("data/reserves.geojson"), shade: hasShade ? v(pmtiles("tiles/shade50.pmtiles")) : undefined,
-    heat: heat ? v(pmtiles("data/heat50.pmtiles")) : undefined };
+    heat: heat ? v(pmtiles("data/heat50.pmtiles")) : undefined,
+    trees: meta.tree_map ? v(pmtiles("data/trees.pmtiles")) : undefined };      // STAGING: the Tree map
 
   const map = new maplibregl.Map({
     container: "map",
@@ -194,7 +195,8 @@ async function main() {
   const legendEl = document.getElementById("map-legend")!;
   const openSpecies = mountSpecies(() => Number(meta.days[day].date.slice(5, 7)));
   const panel: Panel = new Panel(sheet, meta, day, {
-    onMode: (p) => { mapBusy(); applyView(map, p.view); drawLegend(); frameReplay(p.view.mode === "replay"); },
+    onMode: (p) => { mapBusy(); applyView(map, p.view); drawLegend(); frameReplay(p.view.mode !== "conditions"); },
+    onTrees: (p) => { setTreeView(map, p.tree); drawLegend(); },
     onFrame: (p) => { setReplayFrame(map, p.view); drawLegend(); },
     loadRain: async () => {
       const rain = await fetch(abs("data/rain.geojson"), { cache: "no-cache" }).then((r) => {
@@ -254,6 +256,11 @@ async function main() {
 
   /** Open the card of the square under this point (or close the card if there is none). */
   const pick = (point: maplibregl.Point, lngLat: maplibregl.LngLat) => {
+    if (panel.mode === "trees") {                       // STAGING: the Tree map shows the tapped square's trees
+      const t = map.getLayer("trees-fill") ? map.queryRenderedFeatures(point, { layers: ["trees-fill"] })[0] : undefined;
+      panel.showTrees(t ? (t.properties as Record<string, number>) : null);
+      return;
+    }
     if (panel.mode !== "conditions" || !map.getLayer("cells-fill")) return;
     const f = map.queryRenderedFeatures(point, { layers: ["cells-fill"] })[0];
     if (!f) { panel.closeCard(); return; }
@@ -311,6 +318,16 @@ async function main() {
 
   // Mouse only: a small tip with the score while hovering, so you can scan before clicking.
   map.on("mousemove", (e) => {
+    if (panel.mode === "trees" && map.getLayer("trees-fill")) {         // STAGING: the Tree map
+      const t = map.queryRenderedFeatures(e.point, { layers: ["trees-fill"] })[0];
+      if (!t) { hideTip(); map.getCanvas().style.cursor = ""; return; }
+      map.getCanvas().style.cursor = "pointer";
+      const q = t.properties as Record<string, number>;
+      const r = map.getCanvas().getBoundingClientRect();
+      showAt(e.originalEvent.clientX || r.left + e.point.x, (e.originalEvent.clientY || r.top + e.point.y) - 6,
+        `${T.panel.trees.cover(q.c)} · ${T.panel.trees.shares(q.p, q.o, q.x)}`);
+      return;
+    }
     if (panel.mode !== "conditions" || !map.getLayer("cells-fill")) return;
     const f = map.queryRenderedFeatures(e.point, { layers: ["cells-fill"] })[0];
     if (!f) { hideTip(); map.getCanvas().style.cursor = ""; return; }

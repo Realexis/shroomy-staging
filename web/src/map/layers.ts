@@ -9,10 +9,48 @@ const RESERVE_NAME: ExpressionSpecification = Object.keys(T.main.reserveNames).l
   ? ["match", ["get", "name"], ...Object.entries(T.main.reserveNames).flat(), ["get", "name"]] as unknown as ExpressionSpecification
   : ["get", "name"];
 
-export type Mode = "conditions" | "replay";
+export type Mode = "conditions" | "replay" | "trees";
 
-/** What the map shows: today's score (day = index in meta.days), or one day of the rain replay. */
-export interface View { day: number; mode: Mode; replayIndex: number; layer: ReplayLayer; }
+/** What the map shows: today's score (day = index in meta.days), one day of the rain replay, or (STAGING) the tree map. */
+export interface View { day: number; mode: Mode; replayIndex: number; layer: ReplayLayer; tree?: TreeView; }
+
+// ------------------------------------------------------------ STAGING: the Tree map (our own tree map, 250 m squares)
+export type TreeGroup = "mix" | "p" | "o" | "x";
+/** What the tree map shows: all groups blended, or one group alone; squares under minCover % tree cover hidden;
+ *  opacity 0.2..1; forestOnly = only the squares the score colours. */
+export interface TreeView { group: TreeGroup; minCover: number; opacity: number; forestOnly: boolean; }
+/** Clear, distinct colours (also for colour-blind eyes): pine green, oak gold, other trees violet. */
+export const TREE_COLOURS: Record<Exclude<TreeGroup, "mix">, [number, number, number]> = {
+  p: [31, 122, 77], o: [227, 162, 26], x: [126, 87, 194],
+};
+export const treeHex = (g: Exclude<TreeGroup, "mix">) => `#${TREE_COLOURS[g].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+const num = (k: string) => ["to-number", ["get", k], 0];
+function treeColor(t: TreeView): ExpressionSpecification {
+  if (t.group === "mix") {
+    const ch = (i: number) => ["/", ["+", ["*", num("p"), TREE_COLOURS.p[i]], ["*", num("o"), TREE_COLOURS.o[i]], ["*", num("x"), TREE_COLOURS.x[i]]], 100];
+    return ["rgb", ch(0), ch(1), ch(2)] as unknown as ExpressionSpecification;
+  }
+  return ramp(num(t.group) as unknown as ExpressionSpecification, [[0, "#f3efe4"], [100, treeHex(t.group)]]);
+}
+function treeOpacity(t: TreeView): ExpressionSpecification {
+  // all groups: denser forest = more solid; one group: a bigger share of that group = more solid
+  const e = t.group === "mix"
+    ? ["interpolate", ["linear"], num("c"), 10, 0.35, 60, 0.95]
+    : ["interpolate", ["linear"], num(t.group), 5, 0.3, 100, 0.95];
+  return ["*", e, t.opacity] as unknown as ExpressionSpecification;
+}
+function treeFilter(t: TreeView): ExpressionSpecification {
+  const f: unknown[] = ["all", [">=", num("c"), t.minCover]];
+  if (t.forestOnly) f.push(["==", num("f"), 1]);
+  if (t.group !== "mix") f.push([">=", num(t.group), 5]);
+  return f as ExpressionSpecification;
+}
+export function setTreeView(map: MlMap, t: TreeView) {
+  if (!map.getLayer("trees-fill")) return;
+  map.setPaintProperty("trees-fill", "fill-color", treeColor(t));
+  map.setPaintProperty("trees-fill", "fill-opacity", treeOpacity(t));
+  map.setFilter("trees-fill", treeFilter(t));
+}
 /** What the replay shows, day by day, for each ~3 km weather square. */
 export type ReplayLayer = "rain" | "temp" | "soil";
 
@@ -65,7 +103,7 @@ function hatch(theme: Theme): ImageData {
   return g.getImageData(0, 0, s, s);
 }
 
-export interface LayerUrls { terrain: string; reserves: string; cells: string; shade?: string;
+export interface LayerUrls { terrain: string; reserves: string; cells: string; shade?: string; trees?: string;
   heat?: string; }                     // Lab: the 50 m heat map picture (scripts/lab-heat50.py)
 
 export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) {
@@ -108,6 +146,18 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
         ? ["interpolate", ["linear"], ["zoom"], 11.5, cellOpacity(v), 12.3, 0] as unknown as ExpressionSpecification
         : cellOpacity(v) },
   }, firstSymbol);
+  // STAGING: the Tree map (hidden until its button is chosen)
+  if (urls.trees) {
+    map.addSource("trees", { type: "vector", url: `pmtiles://${urls.trees}`,
+      attribution: "Tree map: ShroomyMap, from Copernicus Sentinel-2 2025, CLMS 2024, Meta/WRI CHMv2, GBIF" });
+    const t0: TreeView = v.tree ?? { group: "mix", minCover: 10, opacity: 0.85, forestOnly: false };
+    map.addLayer({
+      id: "trees-fill", type: "fill", source: "trees", "source-layer": "trees",
+      filter: treeFilter(t0),
+      layout: { visibility: v.mode === "trees" ? "visible" : "none" },
+      paint: { "fill-color": treeColor(t0), "fill-opacity": treeOpacity(t0), "fill-antialias": false },
+    }, firstSymbol);
+  }
   // Close up: the hills and valleys drawn again ON the 250 m colour, so the open spots between
   // the shade squares show the real ground (ridges, gullies) instead of one flat colour.
   map.addLayer({
@@ -170,11 +220,16 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
 /** Switch between today's scores and the rain replay. */
 export function applyView(map: MlMap, v: View) {
   const replay = v.mode === "replay";
+  const other = v.mode !== "conditions";                              // the replay or (STAGING) the tree map
   map.setLayoutProperty("rain-fill", "visibility", replay ? "visible" : "none");
-  map.setLayoutProperty("cells-fill", "visibility", replay ? "none" : "visible");
+  map.setLayoutProperty("cells-fill", "visibility", other ? "none" : "visible");
+  if (map.getLayer("trees-fill")) {
+    map.setLayoutProperty("trees-fill", "visibility", v.mode === "trees" ? "visible" : "none");
+    if (v.mode === "trees" && v.tree) setTreeView(map, v.tree);
+  }
   const heat = !!map.getLayer("heat50");
   for (const id of ["shade-fill", "terrain-detail", "heat50"]) {
-    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", replay || (heat && id === "terrain-detail") ? "none" : "visible");
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", other || (heat && id === "terrain-detail") ? "none" : "visible");
   }
   if (replay) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
 }

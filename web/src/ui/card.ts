@@ -24,6 +24,8 @@ export interface Meta {
   score?: { name: string; where_parts: string[]; when_parts: string[] };
   /** STAGING: the season's first soaking rain (15 mm+ in 3 days since 1 September). */
   first_rain?: { mm: number; troodos: { date: string | null } };
+  /** STAGING: the Tree map (build.py / trees.py); absent = no Tree map button. */
+  tree_map?: { squares: number; min_cover_pct: number; name: string };
   /** STAGING: the details file's index (set by main.ts), so the card can read inputs by name. */
   cells?: CellsIndex | null;
 }
