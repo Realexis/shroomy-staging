@@ -408,7 +408,9 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 /* STAGING: the "whole island" button bottom left on phones; on computers beside the location button (the colour key
    sits bottom left there). */
 .ctrl-island svg { display: block; margin: auto; color: var(--ink); }
-@media (min-width: 900px) { :root .maplibregl-ctrl-bottom-left { left: auto; right: 56px; } }
+/* UX (Real, 29 Nov 2026): on computers the 🏠 button sits on the left, right beside the colour key
+   (key: left 412 px, 210 px wide, 28 px from the bottom; MapLibre adds a 10 px margin to the button). */
+@media (min-width: 900px) { :root .maplibregl-ctrl-bottom-left { left: calc(16px + 380px + 16px + 210px); right: auto; bottom: 18px; } }
 
 /* ---------------------------------------------------------------- UX (Real, 29 Nov 2026): the panel tucks away
    when zooming in (ui/tuck.ts). Only transforms move; the panel's place in the layout never changes. */
