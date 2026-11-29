@@ -98,7 +98,8 @@ a { color: var(--accent); }
 
 /* Phones: map buttons and credits stay above the bottom panel. */
 @media (max-width: 899px) {
-  .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { bottom: min(var(--sheet-h, 140px), 60vh); z-index: 3; }
+  /* :root makes this win over MapLibre's own "bottom: 0" (loaded later): staging's location button sits here. */
+  :root .maplibregl-ctrl-bottom-right, :root .maplibregl-ctrl-bottom-left { bottom: min(var(--sheet-h, 140px), 60vh); z-index: 3; }
 }
 
 /* ---------------------------------------------------------------- bottom panel (phones) / side panel (computers) */
