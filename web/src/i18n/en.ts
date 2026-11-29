@@ -212,7 +212,7 @@ export const en = {
     scrubLabel: "Day of the rain replay",
     scrubTip: "Each bar is one day. Taller bar = more that day, over the whole island. Drag anywhere here to move through the days.",
     endAgo: (n: number) => `${n} days ago`, drag: "Drag to move", endToday: "Today",
-    replayNote: "Daily values for each ~3 km weather square, from the weather model.",
+    replayNote: "Daily values every 3 km, from a weather model whose own squares are about 9 km wide.",
     todayB: "Today",
     replayBtn: "Weather replay",
     replayBtnTip: "Watch the last 30 days move over the island, day by day: rain, temperature and soil wetness.",

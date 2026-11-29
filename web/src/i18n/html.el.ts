@@ -99,9 +99,9 @@ const about: Pairs = [
   ["Weather update used:", "Ενημέρωση καιρού που χρησιμοποιήθηκε:"],
 
   ["<h2>The honest limits</h2>", "<h2>Τα όρια, με ειλικρίνεια</h2>"],
-  [`<b>The weather is coarse.</b> Each weather square is about 9 km wide.
-        Rain in the mountains can be very different a few kilometres away.`,
-    "<b>Ο καιρός δεν είναι λεπτομερής.</b> Κάθε τετράγωνο καιρού έχει πλάτος περίπου 9 km. Η βροχή στα βουνά μπορεί να είναι πολύ διαφορετική λίγα χιλιόμετρα πιο πέρα."],
+  [`<b>The weather is coarse.</b> The weather model works in squares about 9 km wide. We read it every 3 km,
+        so squares next to each other on the weather replay often show the same weather. Rain in the mountains can be very different a few kilometres away.`,
+    "<b>Ο καιρός δεν είναι λεπτομερής.</b> Το μοντέλο καιρού δουλεύει με τετράγωνα πλάτους περίπου 9 km. Εμείς το διαβάζουμε ανά 3 km, γι' αυτό γειτονικά τετράγωνα στην αναδρομή καιρού συχνά δείχνουν τον ίδιο καιρό. Η βροχή στα βουνά μπορεί να είναι πολύ διαφορετική λίγα χιλιόμετρα πιο πέρα."],
   [`<b>It shows conditions only.</b> A good square can still be empty.
         Good conditions do not mean mushrooms are there.`,
     "<b>Δείχνει μόνο συνθήκες.</b> Ένα καλό τετράγωνο μπορεί να είναι άδειο. Οι καλές συνθήκες δεν σημαίνουν ότι υπάρχουν μανιτάρια εκεί."],
