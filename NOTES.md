@@ -98,3 +98,4 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   folder after publishing.
 - Code: old six-part score, habitat building, previews, rain-station experiments, old tests, settings and text
   removed. Weather download and everything needed to run on our own kept (README "Before going live").
+- 16:01 (Real): Full map button removed (?full=1 still works for screenshots); colour key titles 'Growing conditions' (no 'today' / 'that day'); smaller 'Reserve: closed' line.
