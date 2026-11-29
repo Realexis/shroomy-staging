@@ -219,7 +219,7 @@ export const en = {
       tip: "Average air temperature on the day shown in the replay. Blue = cold, pale = mild, red = warm." },
     soil: { title: "Soil wetness that day", left: "Dry", right: "Wet",
       tip: "How much water the top 7 cm of soil holds on the day shown, from the weather model. Sand = dry, dark blue = wet. Soils differ, so compare a place with itself over time." },
-    year: { title: "Growing conditions that day", left: "Poor", right: "Very good",
+    year: { title: "Growing conditions", left: "Poor", right: "Very good",
       tip: "The colour of each forest square on the day shown: the same score and colours as today's map. Not a sign that mushrooms were there." },
     trees: { title: "Tree map (2025)", pine: "Pine", oak: "Oak", other: "Other",
       single: (g: string) => `${g}: share of the trees`, none: "0%", all: "100%",

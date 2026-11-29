@@ -1,7 +1,7 @@
 // Safety wording check. The build fails if the site says a mushroom is
 // edible or fine to eat anywhere in our source or published data.
 // (Safety rule 1 + 7 of the project brief.)
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 
 const ROOTS = ["src", "index.html", "about.html", "public/data"];
@@ -30,7 +30,7 @@ const walk = (p) => {
   if (statSync(p).isDirectory()) readdirSync(p).forEach((f) => walk(join(p, f)));
   else if (EXT.has(extname(p))) files.push(p);
 };
-ROOTS.forEach(walk);
+ROOTS.filter((r) => existsSync(r)).forEach(walk);      // public/data is missing until a build has run
 
 let bad = 0;
 for (const f of files) {
