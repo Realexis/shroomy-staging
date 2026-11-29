@@ -21,13 +21,18 @@ it stops and tries again later.
    - WHEN = (season × altitude + first-rain window) / 2 — `pipeline/shroomy/score/when.py`
    - First-rain window: the season's first 3-day rain of 15 mm+ since 1 Sep; rises from 1 week after, full to day 75,
      fades over 30 days. Settings: `config/scoring.yaml` (`where:`, `when:`, temperature band, water gate off).
-2. **Tree data**: our own tree map (Canopy Atlas tree mix 2025, 250 m summary). **One-file swap**: replace
+2. **Forest squares from our own tree map** (Real, 29 Nov): every 250 m square on land with 15%+ tree cover
+   (`scoring.yaml where.forest_min_cover`, `pipeline/shroomy/staging/forest.py`). The 2018 Copernicus forest map is not
+   used. Live's weather is moved onto these squares (exact where they are also live's squares; else from the 4 nearest,
+   height-corrected). Burned forest since 2018 and nature reserves: same rules as live. Heights:
+   `data/processed/elev_250m.tif` from the site's terrain tiles (`python -m shroomy.staging.forest --elevation`).
+3. **Tree data**: our own tree map (Canopy Atlas tree mix 2025, 250 m summary). **One-file swap**: replace
    `data/processed/trees_250m.tif` (bands tree_cover, pine, oak, other) and rebuild. Path in `scoring.yaml where.trees_file`.
-3. **Mushroom clock**: "First good autumn rain here: [date]. Mushrooms usually follow 1–3 weeks later." (15 mm),
+4. **Mushroom clock**: "First good autumn rain here: [date]. Mushrooms usually follow 1–3 weeks later." (15 mm),
    and in the side panel "First good autumn rain in Troodos: [date]…".
-4. **Square card**: "Why this score" shows Where (trees, temperature) and When (season, first rain); rain and soil
+5. **Square card**: "Why this score" shows Where (trees, temperature) and When (season, first rain); rain and soil
    as information.
-5. **About** (English + Greek): how the map works, our own tree map, sources, limits. Credits for the tree map's
+6. **About** (English + Greek): how the map works, our own tree map, sources, limits. Credits for the tree map's
    sources added (`config/sources.yaml`).
 
 ## Rain memory back to 1 September

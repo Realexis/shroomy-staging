@@ -75,7 +75,7 @@ export const el: Strings = {
 
   card: {
     trees: { 1: "Τραχεία πεύκη (πιθανόν)", 2: "Μαύρη πεύκη του Τροόδους (πιθανόν)", 3: "Λατζιά (πιθανόν)",
-      4: "Άλλα πλατύφυλλα", 5: "Ζώνη κέδρου Τριπύλου (κλειστή)",
+      4: "Άλλα δέντρα (πιθανόν)", 5: "Ζώνη κέδρου Τριπύλου (κλειστή)",
       6: "Καμένο δάσος (πρόσφατη πυρκαγιά)", 7: "Καμένο δάσος (πυρκαγιά από το 2018 και μετά)" },
     forest: "Δάσος",
     bands: { 1: "χαμηλή", 2: "μεσαία", 3: "ψηλή (πάνω από 1.200 m)" },
@@ -160,7 +160,7 @@ export const el: Strings = {
     noneInSeason: (m) => `Κανένα από τα μανιτάρια μας δεν είναι στην εποχή του για αυτά τα δέντρα και αυτό το υψόμετρο ${IN_MONTH[m - 1]}.`,
     road: (track, road) => `δασικός δρόμος ${track} · δρόμος ${road}`,
     loading: "φορτώνει…",
-    treesTip: "Τα πιθανά δέντρα, υπολογισμένα από δορυφορικούς δασικούς χάρτες, το υψόμετρο και το είδος του πετρώματος. Δεν είναι απογραφή δέντρων.",
+    treesTip: "Η μεγαλύτερη ομάδα δέντρων σε αυτό το τετράγωνο, από τον δικό μας χάρτη δέντρων (2025)· το υψόμετρο ξεχωρίζει τη μαύρη πεύκη από την τραχεία πεύκη. Δεν είναι απογραφή δέντρων.",
     treesLabel: "Δέντρα:",
     altTip: "Ύψος πάνω από τη θάλασσα. Το ψηλότερο δάσος είναι πιο δροσερό και η εποχή του αρχίζει νωρίτερα.",
     altLabel: "Υψόμετρο:",
@@ -291,10 +291,8 @@ export const el: Strings = {
       "Forest burned since the 2018 forest map stops counting as habitat; recent burns count for morels.":
         "Το δάσος που κάηκε μετά τον δασικό χάρτη του 2018 παύει να μετρά ως οικότοπος· οι πρόσφατα καμένες περιοχές μετρούν για τις μορχέλες.",
       // STAGING: our own tree map and its sources (config/sources.yaml).
-      "Which 250 m squares count as forest, and the likely tree name on each square's card. The score itself reads the tree mix from our own tree map.":
-        "Ποια τετράγωνα 250 m μετρούν ως δάσος, και το πιθανό όνομα δέντρου στην κάρτα κάθε τετραγώνου. Η ίδια η βαθμολογία παίρνει το μείγμα δέντρων από τον δικό μας χάρτη δέντρων.",
-      "The score's forest part: how much of each square is under trees, and how much of it is not pine.":
-        "Το μέρος «δάσος» της βαθμολογίας: πόσο από κάθε τετράγωνο καλύπτεται από δέντρα, και πόσο από αυτά δεν είναι πεύκα.",
+      "Which 250 m squares count as forest (15%+ tree cover, on land), and the score's forest part: how much of each square is under trees, and how much of it is not pine.":
+        "Ποια τετράγωνα 250 m μετρούν ως δάσος (κάλυψη δέντρων 15% και πάνω, στη στεριά), και το μέρος «δάσος» της βαθμολογίας: πόσο από κάθε τετράγωνο καλύπτεται από δέντρα, και πόσο από αυτά δεν είναι πεύκα.",
       "Monthly satellite images of 2025, the main input of our tree map.":
         "Μηνιαίες δορυφορικές εικόνες του 2025, η κύρια πηγή του χάρτη δέντρων μας.",
       "Tree cover density, leaf type, forest type, trees outside forests and crop types: inputs of our tree map.":

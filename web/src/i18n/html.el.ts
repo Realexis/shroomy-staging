@@ -76,19 +76,16 @@ const about: Pairs = [
       right about 8 times in 10, and pine forest almost always. Golden oak growing under pine is hard to see
       from space, so oak is often missed.`,
     "Είναι η καλύτερη δυνατή εκτίμηση, όχι απογραφή δέντρων. Σε σύγκριση με τους επίσημους χάρτες οικοτόπων, βρίσκει σωστά την κύρια ομάδα δέντρων περίπου 8 φορές στις 10, και το πευκοδάσος σχεδόν πάντα. Η λατζιά που μεγαλώνει κάτω από τα πεύκα φαίνεται δύσκολα από το διάστημα, γι' αυτό οι βελανιδιές συχνά δεν εντοπίζονται."],
-  [`Which squares count as forest still comes from the Copernicus forest map of 2018. Our tree map tells us
-      what grows in them.`,
-    "Το ποια τετράγωνα είναι δάσος το παίρνουμε ακόμη από τον δασικό χάρτη του Copernicus του 2018. Ο δικός μας χάρτης δέντρων μάς λέει τι φυτρώνει μέσα τους."],
+  [`Our tree map also decides <b>which squares count as forest</b>: every 250 m square on land where trees cover
+      at least 15% of the ground, whatever the trees.`,
+    "Ο χάρτης δέντρων μας αποφασίζει επίσης <b>ποια τετράγωνα μετρούν ως δάσος</b>: κάθε τετράγωνο 250 m στη στεριά όπου τα δέντρα καλύπτουν τουλάχιστον το 15% του εδάφους, όποια κι αν είναι τα δέντρα."],
 
   ["<h2>Where the data comes from</h2>", "<h2>Από πού προέρχονται τα δεδομένα</h2>"],
   ["<b>Weather:</b> Open-Meteo, a free weather service.", "<b>Καιρός:</b> Open-Meteo, μια δωρεάν υπηρεσία καιρού."],
-  [`<b>Tree mix and tree cover:</b> our own tree map (2025), made from Copernicus Sentinel-2 satellite images,
-        Copernicus land maps of 2024, Meta and WRI tree-height maps, and public GBIF tree records.`,
-    "<b>Μείγμα και κάλυψη δέντρων:</b> ο δικός μας χάρτης δέντρων (2025), φτιαγμένος από δορυφορικές εικόνες Copernicus Sentinel-2, χάρτες κάλυψης γης Copernicus του 2024, χάρτες ύψους δέντρων των Meta και WRI, και δημόσιες καταγραφές δέντρων του GBIF."],
-  ["<b>Forest squares:</b> the Copernicus forest map of Europe, from 2018.", "<b>Δασικά τετράγωνα:</b> ο δασικός χάρτης της Ευρώπης του Copernicus, του 2018."],
+  [`<b>Forest squares, tree mix and tree cover:</b> our own tree map (2025), made from Copernicus Sentinel-2
+        satellite images, Copernicus land maps of 2024, Meta and WRI tree-height maps, and public GBIF tree records.`,
+    "<b>Δασικά τετράγωνα, μείγμα και κάλυψη δέντρων:</b> ο δικός μας χάρτης δέντρων (2025), φτιαγμένος από δορυφορικές εικόνες Copernicus Sentinel-2, χάρτες κάλυψης γης Copernicus του 2024, χάρτες ύψους δέντρων των Meta και WRI, και δημόσιες καταγραφές δέντρων του GBIF."],
   ["<b>Heights and slopes:</b> the Copernicus height map of Europe.", "<b>Υψόμετρα και πλαγιές:</b> ο υψομετρικός χάρτης της Ευρώπης του Copernicus."],
-  ["<b>Golden oak zone:</b> the rock map of the Geological Survey Department of Cyprus.",
-    "<b>Ζώνη της λατζιάς:</b> ο γεωλογικός χάρτης του Τμήματος Γεωλογικής Επισκόπησης της Κύπρου."],
   ["<b>Burned forest:</b> EFFIS satellite fire maps, since 2018.", "<b>Καμένο δάσος:</b> δορυφορικοί χάρτες πυρκαγιών EFFIS, από το 2018."],
   ["<b>Nature reserves:</b> the European list of protected areas (EEA).", "<b>Φυσικά αποθέματα:</b> ο ευρωπαϊκός κατάλογος προστατευόμενων περιοχών (EEA)."],
   ["<b>Roads, tracks and the base map:</b> OpenStreetMap.", "<b>Δρόμοι, δασικοί δρόμοι και ο χάρτης υποβάθρου:</b> OpenStreetMap."],

@@ -79,3 +79,13 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   shows the plain 50 m shade squares close up. Everything else updates as normal. Needs more free disk to come back.
 - 14:57: disk freed by Real (18 GB) → 50 m close-up back. Map credit line (the "i") now also names our own tree map
   and the weather; the 2018 forest map stays credited ("Forest squares"), because it still decides which squares are forest.
+
+## 2026-11-29: forest squares now from OUR tree map (Real's check list, item 1)
+- Found: staging still took its forest squares from live's 2018 Copernicus map (only the tree MIX was ours). Fixed:
+  forest = every 250 m square on land with 15%+ tree cover in our tree map (any trees): 39,094 squares, 37,243 scored
+  (921 touch a reserve, 930 burned since 2018). Squares in the sea are dropped (land = height > 0.5 m).
+- Live's weather moved onto the new squares: exact for the 33,741 that are also live's squares; new ones from the
+  4 nearest live squares, height-corrected (check: 95% within 0.07 C of live's own value). Rain/soil/road distances
+  only for live's squares (card leaves them out otherwise).
+- Card tree label from our tree map (biggest group; black pine from 1,273 m). 2018 forest map and the rock map are no
+  longer used: removed from About and credits. Tag before the switch: `staging-before-forest-switch`.

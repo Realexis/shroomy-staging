@@ -80,7 +80,7 @@ export const en = {
 
   card: {
     trees: { 1: "Calabrian pine (likely)", 2: "Troodos black pine (likely)", 3: "Golden oak (likely)",
-      4: "Other broadleaf", 5: "Tripylos cedar zone (closed)",
+      4: "Other trees (likely)", 5: "Tripylos cedar zone (closed)",
       6: "Burned forest (recent fire)", 7: "Burned forest (fire since 2018)" } as Record<number, string>,
     forest: "Forest",
     bands: { 1: "low", 2: "mid", 3: "high (above 1,200 m)" } as Record<number, string>,
@@ -165,7 +165,7 @@ export const en = {
     noneInSeason: (m: number) => `None of our target mushrooms is in season for these trees and this altitude in ${MONTH_LONG[m - 1]}.`,
     road: (track: string, road: string) => `forest track ${track} · road ${road}`,
     loading: "loading…",
-    treesTip: "The likely trees, worked out from satellite forest maps, height and rock type. Not a tree survey.",
+    treesTip: "The biggest tree group in this square, from our own tree map (2025); height tells black pine from Calabrian pine. Not a tree survey.",
     treesLabel: "Trees:",
     altTip: "Height above sea level. Higher forest is cooler and its season starts earlier.",
     altLabel: "Altitude:",

@@ -31,7 +31,7 @@ fi
 
 # Private data that is not in git (clones, not copies): tree map, rain memory, back-fill, the site clone.
 mkdir -p "$REPO/data/processed" "$REPO/data/staging" "$REPO/web/public"
-for f in data/processed/trees_250m.tif data/staging/backfill_rain.npz data/staging/rain_live.npz; do
+for f in data/processed/trees_250m.tif data/processed/elev_250m.tif data/staging/backfill_rain.npz data/staging/rain_live.npz data/staging/score_history.npz; do
   [ -e "$REPO/$f" ] || cp -c "$SRC/$f" "$REPO/$f"
 done
 [ -d "$REPO/data/staging/site/.git" ] || cp -cR "$SRC/data/staging/site" "$REPO/data/staging/site"

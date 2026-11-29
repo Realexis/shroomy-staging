@@ -18,7 +18,8 @@ forest_type:
   licence: Copernicus full, free and open data policy (Regulation (EU) 2021/696)
   licence_status: verified
   credit: "© European Union, Copernicus Land Monitoring Service 2018, European Environment Agency (EEA)"
-  use: "Which 250 m squares count as forest, and the likely tree name on each square's card. The score itself reads the tree mix from our own tree map."
+  use: "Not used by staging (our own tree map decides the forest squares)."
+  public: false                       # STAGING: not used any more, so not in the credits
 
 nature_reserves:
   name: EEA Nationally designated areas (NatDA) v24 — Cyprus code CY04 "Nature reserve"
@@ -47,6 +48,7 @@ geology:
   licence_status: to_verify
   credit: "Geological Survey Department, Republic of Cyprus (via Department of Lands and Surveys INSPIRE services)"
   use: Used only inside the model to find the golden oak zone. The rock map itself is not published.
+  public: false                       # STAGING: not used (the card's tree comes from our own tree map)
   contact: INSPIRE@dls.moi.gov.cy
 
 # Later phases (already planned):
@@ -123,7 +125,7 @@ tree_map:
   licence: "Made by ShroomyMap from the open sources below"
   licence_status: verified
   credit: "Likely tree mix (pine, oak, other trees) and tree cover for every 10 m of Cyprus, read from how the forest changes through the 2025 seasons in satellite images. Used as a 250 m summary."
-  use: "The score's forest part: how much of each square is under trees, and how much of it is not pine."
+  use: "Which 250 m squares count as forest (15%+ tree cover, on land), and the score's forest part: how much of each square is under trees, and how much of it is not pine."
 sentinel2:
   name: "Copernicus Sentinel-2 (ESA), 2025"
   licence: "Copernicus full, free and open data policy"

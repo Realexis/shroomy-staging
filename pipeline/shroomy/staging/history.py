@@ -167,12 +167,11 @@ def export(public, g, rows, cols, today: str):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--backfill":
-        import json
         from . import build as B
-        ix = json.loads((B.LIVE_DIR / "cells_info.json").read_text())
-        props, rows, cols, g = B.read_squares(ix)
-        gen = (props["g"].to_numpy() == 1) & (props["closed"].to_numpy() == 0)
+        from . import forest as FOREST
         upto = sys.argv[3] if len(sys.argv) > 3 else "2026-11-28"
-        backfill(Path(sys.argv[2]), rows[gen], cols[gen], props["elev"].to_numpy()[gen], props["band"].to_numpy().astype(int)[gen], upto)
+        F_ = FOREST.squares(B.LIVE_DIR / "reserves.geojson", upto)          # OUR forest squares (scored ones)
+        gen = F_["general"]
+        backfill(Path(sys.argv[2]), F_["rows"][gen], F_["cols"][gen], F_["elev"][gen], F_["band"][gen], upto)
     else:
         print(__doc__)

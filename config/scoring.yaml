@@ -203,6 +203,9 @@ where:
   # bands: tree_cover, pine, oak, other, 0..1) and rebuild. Path is inside data/ (private, never in git).
   trees_file: processed/trees_250m.tif
   trees_name: "Canopy Atlas tree mix 2025 (10 m, Sentinel-2)"
+  # Which squares are forest (Real, 29 Nov 2026): OUR tree map decides, not the 2018 Copernicus forest map.
+  # A 250 m square on land with at least this share under trees (any trees) is forest. Code: staging/forest.py.
+  forest_min_cover: 0.15             # [LAB] tree-mix test: "new 15%" matched the old forest on the finds tests
 
 when:
   first_rain_mm: 15                  # [TOURNAMENT] the season's first 3-day rain of 15 mm or more

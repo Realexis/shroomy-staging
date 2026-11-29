@@ -76,7 +76,7 @@ export const SHADE_STOPS: [number, string][] = [[0, "#f1e3b5"], [35, "#b9c98f"],
 export const SHADE_ZOOM = 12;
 
 const WEATHER_CREDIT = "Weather: Open-Meteo.com (CC BY 4.0)";
-const TREE_CREDIT = "Tree mix: our own tree map (Copernicus Sentinel-2 2025, CLMS 2024, Meta/WRI CHMv2, GBIF)";
+const TREE_CREDIT = "Forest and tree mix: our own tree map (Copernicus Sentinel-2 2025, CLMS 2024, Meta/WRI CHMv2, GBIF)";
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function ramp(prop: ExpressionSpecification, stops: [number, string][]): ExpressionSpecification {
@@ -150,7 +150,7 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
   map.addSource("cells", { type: "vector", url: `pmtiles://${urls.cells}`,
     // STAGING: the score reads our own tree map and the weather, so both are credited here (the 2018 forest map
     // still decides which squares are forest). Same wording as the trees / rain sources, so they show once.
-    attribution: `Forest squares: Copernicus Land Monitoring Service 2018 · EEA | ${TREE_CREDIT} | ${WEATHER_CREDIT}` });
+    attribution: `${TREE_CREDIT} | ${WEATHER_CREDIT} | Burned forest: EFFIS (CC BY 4.0)` });
   map.addLayer({
     id: "cells-fill", type: "fill", source: "cells", "source-layer": "cells",
     filter: ["all", ["==", ["get", "closed"], 0], ["==", ["get", "g"], 1]],

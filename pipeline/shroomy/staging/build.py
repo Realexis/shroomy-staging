@@ -33,6 +33,7 @@ from ..score import where as WH
 from ..score.downscale import Interpolator
 from . import rain as RAIN
 from . import trees as TREES
+from . import forest as FOREST
 from . import history as HIST
 
 LIVE = "https://shroomymap.cy/"
@@ -135,11 +136,11 @@ def first_rain(props, rows, cols, g, meta, C):
     return age, first_date, sources
 
 
-def troodos_first_rain(age0, props, rows, g, today):
+def troodos_first_rain(age0, general, elev, rows, g, today):
     """'First good autumn rain in Troodos': the usual date over the open Troodos forest above 1,000 m."""
     north_cut = 3_885_000                                   # UTM northing ~35.1 N: leaves out the Kyrenia range
     y = g.north - (rows + 0.5) * g.res
-    m = (props["g"].to_numpy() == 1) & (props["closed"].to_numpy() == 0) & (props["elev"].to_numpy() >= 1000) & (y < north_cut)
+    m = general & (elev >= 1000) & (y < north_cut)
     a = age0[m]
     had = a >= 0
     if m.sum() == 0 or had.mean() < 0.5:
@@ -148,22 +149,64 @@ def troodos_first_rain(age0, props, rows, g, today):
     return {"date": WN.iso_plus(today, -med), "squares": int(m.sum()), "share_with_rain": round(float(had.mean()), 3)}
 
 
+def live_weather_on(F_, lrows, lcols, lprops, fac, inp, road, lapse):
+    """Live's per-square weather (7-day temperature, frost days, card inputs, shade, road distances), moved onto OUR
+    forest squares. A square that is also one of live's squares keeps live's numbers exactly. A new square gets the
+    temperature of its 4 nearest live squares, brought to sea level and back up to its own height (live's own method,
+    -0.65 C per 100 m), and the frost days and shade of its nearest live square. Rain, soil and road distances are only
+    known for live's squares (else -1: the card leaves them out)."""
+    from scipy.spatial import cKDTree
+    g = F_["g"]
+    rows, cols, el = F_["rows"], F_["cols"], F_["elev"]
+    lkey = np.full((g.height, g.width), -1, "int64"); lkey[lrows, lcols] = np.arange(len(lrows))
+    li = lkey[rows, cols]
+    have = li >= 0
+    lx = g.west + (lcols + 0.5) * g.res; ly = g.north - (lrows + 0.5) * g.res
+    x = g.west + (cols + 0.5) * g.res; y = g.north - (rows + 0.5) * g.res
+    kd = cKDTree(np.c_[lx, ly])
+    dist, nn = kd.query(np.c_[x, y], k=4)
+    lel = lprops["elev"].to_numpy(float)
+    t7l = inp["t7_mean_c"] / 10.0                                             # (live squares, days)
+    sea = t7l - lapse * lel[:, None] / 1000
+    w = 1 / np.maximum(dist, 1.0); w /= w.sum(axis=1, keepdims=True)
+    t7 = np.einsum("nk,nkd->nd", w, sea[nn]) + lapse * el[:, None] / 1000
+    t7[have] = t7l[li[have]]
+    near = nn[:, 0]
+    frost = np.clip(inp["frost_days"], 0, None)[near] / 10.0
+    frost[have] = np.clip(inp["frost_days"][li[have]], 0, None) / 10.0
+    shade = fac["shade"][near] / 100.0
+    shade[have] = fac["shade"][li[have]] / 100.0
+    n = len(rows)
+    inputs = {k: np.full((n, inp[k].shape[1]), -1, "int16") for k in inp}
+    for k in inp:
+        inputs[k][have] = inp[k][li[have]]
+    inputs["t7_mean_c"] = np.round(t7 * 10).astype("int16")
+    inputs["frost_days"] = np.round(frost * 10).astype("int16")
+    rd = np.full((n, 2), -1, "int16"); rd[have] = road[li[have]]
+    return t7, frost, shade, inputs, rd, have
+
+
 def main():
     any_day = "--any-day" in sys.argv
     S = config.load("scoring")
     Wc, Cw, T = S["where"], S["when"], S["score"]["temperature"]
     meta = fetch_live(any_day)
     ix = json.loads((LIVE_DIR / "cells_info.json").read_text())
-    props, rows, cols, g = read_squares(ix)
-    fac, inp, road = read_details(ix)
-    n = ix["cells"]
+    lprops, lrows, lcols, g = read_squares(ix)
+    fac, inp, lroad = read_details(ix)
     today = meta["weather_run"]
     dates8 = [d["date"] for d in meta["days"]][:N_DAYS]
-    say(f"{n:,} squares, days {dates8[0]} .. {dates8[-1]}")
 
-    # WHERE: temperature (live's own 7-day mean and frost days, new band) + our tree map
-    t7 = inp["t7_mean_c"] / 10.0
-    frost = np.clip(inp["frost_days"], 0, None) / 10.0
+    # OUR forest squares (tree map, 15%+ tree cover, on land) and live's weather on them
+    F_ = FOREST.squares(LIVE_DIR / "reserves.geojson", today)
+    rows, cols, band, elev = F_["rows"], F_["cols"], F_["band"], F_["elev"]
+    n = len(rows)
+    general = F_["general"]
+    t7, frost, shade, inputs, road, same = live_weather_on(F_, lrows, lcols, lprops, fac, inp, lroad, T["lapse_rate_c_per_km"])
+    say(f"{n:,} forest squares from our tree map ({int(general.sum()):,} scored; {int(same.sum()):,} also live's squares), "
+        f"days {dates8[0]} .. {dates8[-1]}")
+
+    # WHERE: temperature (live's 7-day mean and frost days, new band) + our tree map
     f_temp = F.temperature_factor(t7, frost, T)
     trees = WH.tree_layers(rows, cols)
     forest = WH.forest_factors(trees, Wc)
@@ -171,49 +214,46 @@ def main():
     f_forest = WH.forest_part(forest, Wc)
 
     # WHEN: season x altitude + first-rain window
-    band = props["band"].to_numpy().astype(int)
     season = np.stack([F.season_factor(int(d[5:7]), band, S["score"]["season_altitude"]) for d in dates8], axis=1)
-    age, first_age0, rain_src = first_rain(props, rows, cols, g, meta, Cw)
+    age, first_age0, rain_src = first_rain(None, rows, cols, g, meta, Cw)
     f_first = WN.window(age, Cw)
     when = WN.when_score(season, f_first)
     score = WN.map_score(where, when, Cw)
-    general = (props["g"].to_numpy() == 1) & (props["closed"].to_numpy() == 0)
     score[~general] = np.nan
 
     # ------------------------------------------------------------------ 4. write the site's data
     PUBLIC.mkdir(parents=True, exist_ok=True)
     for f in COPY_AS_IS:
-        shutil.copy(LIVE_DIR / f, PUBLIC / f)
+        if f != "cells_road.bin":
+            shutil.copy(LIVE_DIR / f, PUBLIC / f)
 
-    # details file: same layout as live, new parts (shade kept for the 50 m map)
-    has_parts = fac["shade"] >= 0                                    # live: parts only on open forest
+    # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
-             "season_altitude": season, "first_rain": f_first, "shade": fac["shade"] / 100.0}
-    f100 = np.stack([np.where(has_parts, np.round(parts[k] * 100), -1) for k in FACTORS], axis=2)
+             "season_altitude": season, "first_rain": f_first, "shade": np.broadcast_to(shade, (n, N_DAYS))}
+    f100 = np.stack([np.where(general[:, None], np.round(parts[k] * 100), -1) for k in FACTORS], axis=2)
     extra = {"tree_cover_pct": np.broadcast_to((trees["tree_cover"] * 100)[:, None], (n, N_DAYS)),
              "not_pine_pct": np.broadcast_to((WH.not_pine_share(trees) * 100)[:, None], (n, N_DAYS)),
              "first_rain_age_d": age}
-    i10 = np.stack([inp[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)
+    i10 = np.stack([inputs[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)
     body = np.concatenate([f100, i10], axis=2).reshape(n, -1)
-    out = np.concatenate([body, road], axis=1).astype("<i2")
-    out.tofile(PUBLIC / "cells_info.bin")
+    np.concatenate([body, road], axis=1).astype("<i2").tofile(PUBLIC / "cells_info.bin")
     (PUBLIC / "cells_info.json").write_text(json.dumps({
-        **ix, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
-        "staging": "forest x weather score; inputs and road distances copied from live"}))
-
-    # map squares: same properties as live; s<day> = the new score, a<day> = days since the first rain
+        **ix, "cells": n, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
+        "staging": "forest squares from our tree map; weather and road distances from live"}))
+    # "Drive there" pins: the square's middle, NaN in / touching a nature reserve (as live)
     to_ll = Transformer.from_crs(g.crs, "EPSG:4326", always_xy=True)
-    keep = ["tree", "band", "g", "elev", "closed", "h"]
+    clo, cla = to_ll.transform(g.west + (cols + 0.5) * g.res, g.north - (rows + 0.5) * g.res)
+    pins = np.c_[cla, clo].astype("float32"); pins[F_["closed"]] = np.nan
+    pins.astype("<f4").tofile(PUBLIC / "cells_road.bin")
+
+    # map squares: s<day> = the score, a<day> = days since the first good rain
     feats = []
     for i in range(n):
         r, c = rows[i], cols[i]
         x0 = g.west + c * g.res; y1 = g.north - r * g.res
         xs, ys = to_ll.transform([x0, x0 + g.res, x0 + g.res, x0, x0], [y1, y1, y1 - g.res, y1 - g.res, y1])
-        pr = {"i": i}
-        for k in keep:
-            v = props.at[i, k]
-            if v is not None and np.isfinite(float(v)):
-                pr[k] = int(v)
+        pr = {"i": i, "tree": int(F_["tree"][i]), "band": int(band[i]), "g": int(general[i]),
+              "elev": int(round(float(elev[i]))), "closed": int(F_["closed"][i])}
         pr.update({f"s{k}": (int(round(score[i, k])) if np.isfinite(score[i, k]) else None) for k in range(N_DAYS)})
         pr.update({f"a{k}": int(age[i, k]) for k in range(N_DAYS)})
         feats.append({"type": "Feature", "properties": pr, "geometry": {"type": "Polygon", "coordinates": [list(zip(xs, ys))]}})
@@ -228,7 +268,7 @@ def main():
     hist_info = HIST.export(PUBLIC, g, rows[general], cols[general], today)
 
     # meta: live's, with the new score described
-    tro = troodos_first_rain(first_age0, props, rows, g, today)
+    tro = troodos_first_rain(first_age0, general, elev, rows, g, today)
     m = dict(meta)
     m["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
     m["live_generated_utc"] = meta["generated_utc"]
