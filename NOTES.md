@@ -77,3 +77,5 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - At 14:37 the robot's 50 m close-up step failed: "database or disk is full" (1.3 GB free on the Mac).
 - The robot now publishes without the 50 m close-up when that step fails (notification + log line). The site then
   shows the plain 50 m shade squares close up. Everything else updates as normal. Needs more free disk to come back.
+- 14:57: disk freed by Real (18 GB) → 50 m close-up back. Map credit line (the "i") now also names our own tree map
+  and the weather; the 2018 forest map stays credited ("Forest squares"), because it still decides which squares are forest.
