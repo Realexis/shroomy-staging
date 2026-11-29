@@ -160,7 +160,7 @@ async function main() {
       b.innerHTML = HOME_ICON;
       b.setAttribute("aria-label", T.main.islandLabel);
       b.dataset.tip = T.main.islandTip;
-      b.addEventListener("click", () => fitCyprus(true));
+      b.addEventListener("click", () => goHome());
       div.append(b);
       return div;
     },
@@ -172,6 +172,13 @@ async function main() {
   const sheet = document.getElementById("sheet")!;
   const phone = matchMedia("(max-width: 899px)");
   // Fit Cyprus into the part of the map NOT covered by the panel.
+  /** STAGING: the 🏠 button: back to exactly the view the site opened with (same centre and zoom). */
+  let startView: { center: maplibregl.LngLat; zoom: number } | null = null;
+  const goHome = () => {
+    if (!startView || fullMap.on) { fitCyprus(true); return; }
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.easeTo({ ...startView, bearing: 0, pitch: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: still ? 0 : 700 });
+  };
   const fitCyprus = (animate = false) => {
     if (fullMap.on) { fullMap.frame(); return; }
     const pad = phone.matches
@@ -268,6 +275,7 @@ async function main() {
     overlaysOn = true;
     addOverlays(map, theme, urls, panel.view);
     fitCyprus();
+    startView = { center: map.getCenter(), zoom: map.getZoom() };   // the 🏠 button comes back to exactly this
   };
   // The credits start folded (the "i" button opens them), so they do not cover the map on a phone.
   const foldCredits = () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
