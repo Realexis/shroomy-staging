@@ -34,6 +34,8 @@ const DISTRICT_ZOOM = 10.5;                           // first double tap from t
 /** Two taps closer than this (time, distance) are a double tap. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 40;
+/** The "whole island" button: a small house (the start view). */
+const HOME_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2 2.5 11.1l1.3 1.5L5 11.6V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1v-8.4l1.2 1 1.3-1.5L12 3.2Z"/></svg>`;
 const CYPRUS: [[number, number], [number, number]] = [[32.27, 34.56], [34.6, 35.7]];
 
 function cyprusToday(): string {
@@ -111,12 +113,18 @@ async function main() {
     attributionControl: false,
   });
   map.touchZoomRotate.disableRotation();
-  const credit = document.createElement("a");
-  credit.className = "map-credit";
-  credit.href = "about.html#full-credits";
-  credit.textContent = T.main.creditLine;
-  credit.dataset.tip = T.main.creditTip;
-  document.getElementById("map")!.append(credit);
+  // STAGING (Real, 29 Nov 2026): the small credit line sits bottom right, under the location button.
+  map.addControl({
+    onAdd: () => {
+      const a = document.createElement("a");
+      a.className = "maplibregl-ctrl map-credit";
+      a.href = "about.html#full-credits";
+      a.textContent = T.main.creditLine;
+      a.dataset.tip = T.main.creditTip;
+      return a;
+    },
+    onRemove: () => {},
+  }, "bottom-right");
   map.keyboard.disableRotation();
   if (import.meta.env.DEV) {
     (window as unknown as { map: unknown }).map = map;
@@ -141,18 +149,36 @@ async function main() {
   });
   // STAGING (Real, 29 Nov 2026): the "show where I am" button at the bottom (above the panel on phones), not the top.
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
+  // STAGING (Real, 29 Nov 2026): a button back to the whole island, for when you have zoomed in too far.
+  map.addControl({
+    onAdd: () => {
+      const div = document.createElement("div");
+      div.className = "maplibregl-ctrl maplibregl-ctrl-group";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ctrl-island";
+      b.innerHTML = HOME_ICON;
+      b.setAttribute("aria-label", T.main.islandLabel);
+      b.dataset.tip = T.main.islandTip;
+      b.addEventListener("click", () => fitCyprus(true));
+      div.append(b);
+      return div;
+    },
+    onRemove: () => {},
+  }, "bottom-left");
   const geo = document.querySelector<HTMLButtonElement>(".maplibregl-ctrl-geolocate");
   if (geo) { geo.removeAttribute("title"); geo.dataset.tip = T.main.geoTip; }
 
   const sheet = document.getElementById("sheet")!;
   const phone = matchMedia("(max-width: 899px)");
   // Fit Cyprus into the part of the map NOT covered by the panel.
-  const fitCyprus = () => {
+  const fitCyprus = (animate = false) => {
     if (fullMap.on) { fullMap.frame(); return; }
     const pad = phone.matches
       ? { top: 4, right: 4, left: 4, bottom: sheet.offsetHeight + 4 }
       : { top: 24, right: 60, bottom: 24, left: sheet.offsetWidth + 40 };
-    map.fitBounds(CYPRUS, { padding: pad, duration: 0 });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.fitBounds(CYPRUS, { padding: pad, duration: animate && !still ? 700 : 0 });
   };
   // Phones: the replay panel is tall and would crop the island. Opening the replay glides the map
   // out so the whole island sits above the panel; going back glides it to where it was.

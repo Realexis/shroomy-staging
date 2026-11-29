@@ -402,9 +402,10 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 /* STAGING (Real, 29 Nov 2026): the "Reserve: closed" line smaller, so the colour key covers less of the island. */
 .ml-closed { font-size: 0.8em; gap: 5px; margin-top: 3px; line-height: 1.2; }
 .ml-closed .swatch-closed { width: 15px; height: 9px; border-width: 1px; }
-/* STAGING: one small credit line instead of the ⓘ box (bottom left; the location button is bottom right). */
-.map-credit { position: absolute; z-index: 3; left: 8px; bottom: 4px; padding: 0 5px; border-radius: 4px;
-  font-size: 10px; line-height: 16px; color: var(--ink-soft); text-decoration: none;
-  background: color-mix(in srgb, var(--surface) 70%, transparent); }
-@media (max-width: 899px) { .map-credit { bottom: calc(min(var(--sheet-h, 140px), 60vh) + 4px); } }
-@media (min-width: 900px) { .map-credit { left: calc(16px + 380px + 16px); } }   /* computers: under the colour key, beside the side panel */
+/* STAGING: one small credit line instead of the ⓘ box: bottom right, under the location button (a map control). */
+.maplibregl-ctrl.map-credit { margin: 2px 6px 3px 0; padding: 0 4px; border-radius: 4px; font-size: 9px; line-height: 13px;
+  color: var(--ink-soft); text-decoration: none; background: color-mix(in srgb, var(--surface) 65%, transparent); }
+/* STAGING: the "whole island" button bottom left on phones; on computers beside the location button (the colour key
+   sits bottom left there). */
+.ctrl-island svg { display: block; margin: auto; color: var(--ink); }
+@media (min-width: 900px) { :root .maplibregl-ctrl-bottom-left { left: auto; right: 56px; } }
