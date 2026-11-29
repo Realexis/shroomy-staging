@@ -29,7 +29,7 @@ const index: Pairs = [
 
 const about: Pairs = [
   ["<title>About · ShroomyMap</title>", "<title>Σχετικά · ShroomyMap</title>"],
-  ["← Back to the map", "← Πίσω στον χάρτη"],
+  ["← Back", "← Πίσω"],
   ['aria-label="ShroomyMap, back to the map"', 'aria-label="ShroomyMap, πίσω στον χάρτη"'],
   ["<h1>About this map</h1>", "<h1>Σχετικά με αυτόν τον χάρτη</h1>"],
   ["<strong>Beta.</strong> ShroomyMap is a work in progress. Things may change, and some numbers are still being checked.",
