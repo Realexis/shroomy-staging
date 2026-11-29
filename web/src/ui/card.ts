@@ -171,10 +171,8 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
   const v = patch ?? square;
   const month = Number(meta.days[day].date.slice(5, 7));
   
-  // 1. Rating word. Tap it for the score breakdown.
-  const fineNote = patch !== null
-    ? `<p class="muted small fine-note" data-tip="${C.fineTip}">${C.fineNote(patch, square!)}</p>`
-    : fine && !waiting ? `<p class="muted small fine-note">${C.fineFail}</p>` : "";
+  // 1. Rating word. Tap it for the score breakdown. (UX, Real 29 Nov 2026: no "This 50 m patch: … Its 250 m square: …"
+  // line under it any more.)
   const rating = v === null
     ? `<p class="rating-none"><b>${C.notScored}</b></p>`
     : waiting ? `<p class="rating-none"><b>${C.working}</b></p>`
@@ -186,7 +184,7 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
         <span class="rating-more" aria-hidden="true">${c.open ? "▴" : "▾"}</span></button>
       <div class="why" id="why" ${c.open ? "" : "hidden"}>
         <p class="muted small">${C.whyFxW}${patch !== null ? C.whyWhole : ""}</p>
-        ${breakdown(d, meta, day, meta.cells)}</div>${fineNote}`;
+        ${breakdown(d, meta, day, meta.cells)}</div>`;
 
   // 2. Mushrooms in season here (this square's trees and altitude, this month): photo and name.
   const sp = inSeasonHere(Number(p.tree), Number(p.band), month);
