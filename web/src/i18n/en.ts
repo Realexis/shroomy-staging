@@ -72,6 +72,8 @@ export const en = {
     notScored: "Not scored here.",
     hover: (word: string, score: number | string) => `${word} · ${score}/100. Click for details.`,
     closedLabel: "CLOSED",
+    creditLine: "© OpenStreetMap · Credits",
+    creditTip: "Map data © OpenStreetMap contributors (ODbL). Tap for every source and licence.",
     /** Nature reserve names on the map, keyed by the name in reserves.geojson. English: as in the file. */
     reserveNames: {} as Record<string, string>,
     /** Language of the place names on the base map (a language code the map tiles carry). */

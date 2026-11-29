@@ -107,9 +107,17 @@ async function main() {
     dragRotate: false,                                 // flat, north up: nothing to get lost in
     pitchWithRotate: false,
     doubleClickZoom: false,                            // our own double tap (below)
-    attributionControl: { compact: true },
+    // STAGING (Real, 29 Nov 2026): no ⓘ credits box. One small line instead (below), as the licences need a credit
+    // on the map (OpenStreetMap: ODbL); the full list is on the About page.
+    attributionControl: false,
   });
   map.touchZoomRotate.disableRotation();
+  const credit = document.createElement("a");
+  credit.className = "map-credit";
+  credit.href = "about.html#full-credits";
+  credit.textContent = T.main.creditLine;
+  credit.dataset.tip = T.main.creditTip;
+  document.getElementById("map")!.append(credit);
   map.keyboard.disableRotation();
   if (import.meta.env.DEV) {
     (window as unknown as { map: unknown }).map = map;

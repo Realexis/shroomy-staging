@@ -67,6 +67,8 @@ export const el: Strings = {
     notScored: "Χωρίς βαθμολογία εδώ.",
     hover: (word, score) => `${word} · ${score}/100. Κάντε κλικ για λεπτομέρειες.`,
     closedLabel: "ΚΛΕΙΣΤΟ",
+    creditLine: "© OpenStreetMap · Πηγές",
+    creditTip: "Δεδομένα χάρτη © OpenStreetMap contributors (ODbL). Πατήστε για όλες τις πηγές και τις άδειες.",
     // The reserves' names stay as in the data file (Latin letters): no official Greek list of
     // these seven names was found in the sources (docs/GLOSSARY-el.md).
     reserveNames: {},

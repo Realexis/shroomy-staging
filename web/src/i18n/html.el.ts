@@ -138,7 +138,7 @@ const about: Pairs = [
   [`The counter is <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. It does not keep your IP address.`,
     'Ο μετρητής είναι το <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. Δεν κρατά τη διεύθυνση IP σας.'],
 
-  ["<h2>Full credits and licences</h2>", "<h2>Όλες οι πηγές και οι άδειες</h2>"],
+  ['<h2 id="full-credits">Full credits and licences</h2>', '<h2 id="full-credits">Όλες οι πηγές και οι άδειες</h2>'],
   ["<summary>Show the exact credit for each source</summary>", "<summary>Δείτε την ακριβή αναφορά για κάθε πηγή</summary>"],
   ['<div id="credits"><p>Loading…</p></div>', '<div id="credits"><p>Φορτώνει…</p></div>'],
   ["<summary>Show every mushroom photo credit</summary>", "<summary>Δείτε τα στοιχεία κάθε φωτογραφίας μανιταριού</summary>"],
