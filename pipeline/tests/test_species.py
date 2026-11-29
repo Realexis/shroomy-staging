@@ -20,10 +20,6 @@ def test_general_habitat_drops_other_broadleaf():
     assert SP.general_habitat(hf, tree, [1, 2, 3]).tolist() == [True, True, False, True, False]
 
 
-def test_config_general_trees_follow_s7():
-    assert 4 not in config.load("scoring")["score"]["general_map_trees"]
-
-
 def test_species_habitat_needs_tree_and_band():
     hf = np.ones(4)
     tree = np.array([1, 1, 3, 2])
@@ -72,13 +68,6 @@ def test_every_species_uses_known_trees_bands_months():
         assert set(s["bands"]) <= {1, 2, 3}, s["code"]
         assert set(s["months"]) <= set(range(1, 13)), s["code"]
         assert s["trees"] and s["bands"] and s["months"], s["code"]
-
-
-def test_only_morels_use_burned_forest():
-    """Burned forest (6, 7) is no partner tree; recent burns count for morels only [LAR16]."""
-    for s in config.load("species")["species"]:
-        assert (6 in s["trees"]) == (s["code"] == "mor") and 7 not in s["trees"], s["code"]
-    assert not {6, 7} & set(config.load("scoring")["score"]["general_map_trees"])
 
 
 def test_only_morels_use_other_broadleaf():

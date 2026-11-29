@@ -25,7 +25,7 @@ import requests
 from pyproj import Transformer
 
 from .. import config
-from ..export.web import public_credits, write_pmtiles, _write_geojson
+from ..export.files import public_credits, write_pmtiles, _write_geojson
 from ..grid import habitat_grid
 from ..score import factors as F
 from ..score import when as WN
@@ -46,7 +46,9 @@ LIVE_FILES = {"meta.json": "meta.json", "cells_info.json": "cells_info.json", "c
 COPY_AS_IS = ["cells_road.bin", "rain.geojson", "reserves.geojson", "views.json"]
 FACTORS = ["forest", "temperature", "season_altitude", "first_rain", "shade"]
 EXTRA_INPUTS = ["tree_cover_pct", "not_pine_pct", "first_rain_age_d"]
-N_DAYS = 8
+N_DAYS = 8                   # live's days (today + 7); the score is worked out for all of them
+PUB_DAYS = 2                 # published: today, and tomorrow as a fallback when an update is late (the map shows today)
+MAX_ZOOM = 12                # square files: 250 m squares stay sharp when the map zooms past 12 (it reuses zoom 12)
 
 
 def say(*a):
@@ -230,15 +232,15 @@ def main():
     # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
              "season_altitude": season, "first_rain": f_first, "shade": np.broadcast_to(shade, (n, N_DAYS))}
-    f100 = np.stack([np.where(general[:, None], np.round(parts[k] * 100), -1) for k in FACTORS], axis=2)
+    f100 = np.stack([np.where(general[:, None], np.round(parts[k] * 100), -1) for k in FACTORS], axis=2)[:, :PUB_DAYS]
     extra = {"tree_cover_pct": np.broadcast_to((trees["tree_cover"] * 100)[:, None], (n, N_DAYS)),
              "not_pine_pct": np.broadcast_to((WH.not_pine_share(trees) * 100)[:, None], (n, N_DAYS)),
              "first_rain_age_d": age}
-    i10 = np.stack([inputs[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)
+    i10 = np.stack([inputs[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)[:, :PUB_DAYS]
     body = np.concatenate([f100, i10], axis=2).reshape(n, -1)
     np.concatenate([body, road], axis=1).astype("<i2").tofile(PUBLIC / "cells_info.bin")
     (PUBLIC / "cells_info.json").write_text(json.dumps({
-        **ix, "cells": n, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
+        **ix, "cells": n, "days": PUB_DAYS, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
         "staging": "forest squares from our tree map; weather and road distances from live"}))
     # "Drive there" pins: the square's middle, NaN in / touching a nature reserve (as live)
     to_ll = Transformer.from_crs(g.crs, "EPSG:4326", always_xy=True)
@@ -254,12 +256,12 @@ def main():
         xs, ys = to_ll.transform([x0, x0 + g.res, x0 + g.res, x0, x0], [y1, y1, y1 - g.res, y1 - g.res, y1])
         pr = {"i": i, "tree": int(F_["tree"][i]), "band": int(band[i]), "g": int(general[i]),
               "elev": int(round(float(elev[i]))), "closed": int(F_["closed"][i])}
-        pr.update({f"s{k}": (int(round(score[i, k])) if np.isfinite(score[i, k]) else None) for k in range(N_DAYS)})
-        pr.update({f"a{k}": int(age[i, k]) for k in range(N_DAYS)})
+        pr.update({f"s{k}": (int(round(score[i, k])) if np.isfinite(score[i, k]) else None) for k in range(PUB_DAYS)})
+        pr.update({f"a{k}": int(age[i, k]) for k in range(PUB_DAYS)})
         feats.append({"type": "Feature", "properties": pr, "geometry": {"type": "Polygon", "coordinates": [list(zip(xs, ys))]}})
     gj = PUBLIC / "cells.geojson"
     _write_geojson(gj, feats)
-    write_pmtiles(gj, PUBLIC / "cells.pmtiles", "cells", 6, 13)
+    write_pmtiles(gj, PUBLIC / "cells.pmtiles", "cells", 6, MAX_ZOOM)
     gj.unlink()
     # STAGING: the Tree map view (our own tree map, 250 m)
     tree_info = TREES.export(PUBLIC, g, rows[general], cols[general])
@@ -273,6 +275,7 @@ def main():
     m["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
     m["live_generated_utc"] = meta["generated_utc"]
     m["staging"] = True
+    m["days"] = meta["days"][:PUB_DAYS]
     wsum = sum(Wc["weights"].values())
     m["weights"] = {"forest": round((Wc["weights"]["tree_cover"] + Wc["weights"]["mixed"]) / wsum, 4),
                     "temperature": round(Wc["weights"]["temperature"] / wsum, 4),

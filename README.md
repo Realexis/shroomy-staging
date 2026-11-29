@@ -56,3 +56,23 @@ A manual run from this folder needs `MANUAL=1`.
     bash scripts/staging-check.sh                              # before EVERY push
 
 Private (never in git): `data/` (tree map, rain memory, live's downloaded files, pictures), `web/public/data|tiles`.
+
+## Before going live
+**Before going live: switch weather from live's files to our own download.**
+Staging now borrows live's weather each morning (`pipeline/shroomy/staging/build.py` reads shroomymap.cy/data).
+When staging becomes the live site it must run on its own. Kept for that (do not delete):
+- weather download: `pipeline/shroomy/daily.py`, `weather/` (fetch, history, points, openmeteo), `shelf.py`,
+  `config/weather.yaml` (call budget). `daily.py` makes `data/processed/weather/run_<day>.npz`; `staging/build.py`
+  then has to read the temperature, frost days and rain from that run instead of live's files.
+- rain memory: `staging/rain.py` (+ `data/staging/rain_live.npz`, `backfill_rain.npz`).
+- source downloads and exports the site needs: `habitat/fetch.py` (reserves, heights…), `habitat/burns.py`,
+  `export/roads.py` (track / road distances on the card), `export/shade50.py` + `habitat/terrain.py` +
+  `export/hotspots.py` (50 m shade for the 50 m map), `export/terrain.py` (terrain tiles), `export/species.py`.
+- nature reserves: staging uses live's `data/reserves.geojson`; keep a copy of our own before going live.
+
+## Cleanup (29 Nov 2026)
+Removed (tag `staging-before-cleanup-run` has everything): the old six-part score (`score/today.py`, `clock.py`,
+`export/web.py`, `summary.py`), old habitat building (`habitat/build.py`), previews, rain-station experiments,
+`backtest_v1.py`, their tests and settings, old card text (six bars, water gate, old clock), finished analysis
+scripts and live's old planning docs. Site: 2 days of scores (not 8), square files to zoom 12, and no 50 m shade
+file online: a close-up tap reads the patch number from the 50 m map itself (`web/src/map/heat50.ts`).

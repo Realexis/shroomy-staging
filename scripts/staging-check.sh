@@ -25,6 +25,7 @@ if [ -d "$DIST" ]; then
   done
   grep -q "Never eat a wild mushroom based on this map, an app or an AI" "$DIST/index.html" || no "English safety line missing"
   grep -q "Ποτέ μην φάτε άγριο μανιτάρι" "$DIST/el/index.html" || no "Greek safety line missing"
+  ls "$DIST"/tiles/shade50* >/dev/null 2>&1 && no "the 50 m shade file is in the build (it should stay on the Mac)"
   find "$DIST" \( -iname "*finds*" -o -iname "*private*" -o -iname "static_key*" \) | grep -q . && no "find/private files in the build"
   if grep -rlE '"type":\s*"(Multi)?Point"' "$DIST/data" 2>/dev/null | grep -q .; then no "point features in the map data"; fi
   if grep -rlE 'inaturalist\.org/observations/[0-9]|gbif\.org/occurrence/[0-9]' "$DIST" 2>/dev/null | grep -q .; then no "links to single find records"; fi

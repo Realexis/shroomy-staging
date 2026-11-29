@@ -116,7 +116,7 @@ def test_cached_get_uses_shelf_then_labels_downloads(shelf_dir, tmp_path):
 
 def test_private_sources_never_credited_on_the_site():
     from shroomy import config
-    from shroomy.export.web import public_credits
+    from shroomy.export.files import public_credits
     names = [c["name"] for c in public_credits(config.load("sources"))]
     assert not any("Department of Meteorology" in n or "Soil Water Index" in n for n in names)
     assert any("EFFIS" in n for n in names)

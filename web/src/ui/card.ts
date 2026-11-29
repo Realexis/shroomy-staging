@@ -4,7 +4,7 @@
 import { SCORE_STOPS } from "../map/layers";
 import { served } from "../map/files";
 import { inSeasonHere, nameLines } from "./species";
-import { heat50, type Heat50 } from "../map/heat50";
+import type { Heat50 } from "../map/heat50";
 import { T } from "../i18n";
 
 export interface DayInfo { offset: number; date: string; confidence: "high" | "medium" | "low"; }
@@ -33,7 +33,7 @@ export interface Meta {
 }
 
 const C = T.card;
-const TREES = C.trees, BANDS = C.bands, FACTOR_LABEL = C.factorLabel, FACTOR_TIP = C.factorTip;
+const TREES = C.trees, BANDS = C.bands;
 export const RAKES_TIP = C.rakesTip;
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -59,26 +59,6 @@ export function words(v: number) {
   if (v >= 65) return C.words.good;
   if (v >= 45) return C.words.fair;
   return C.words.poor;
-}
-
-/** The mushroom clock in plain words (same rules as pipeline/shroomy/score/clock.py and V5).
- *  opens = days after this soaking rain the window opens (18 for the season's first rain,
- *  2 for a later one). */
-export function clockSentence(daysSince: number, c: Meta["clock"], opens = c.opens): { text: string; open: boolean } {
-  if (daysSince < 0) return { text: C.clockNone(c.soak_mm), open: false };
-  if (daysSince < opens) {
-    return { text: C.clockWait(daysSince, opens - daysSince), open: false };
-  }
-  if (daysSince <= c.closes) {
-    return { text: C.clockOpen(daysSince, c.closes - daysSince), open: true };
-  }
-  return { text: C.clockClosed(daysSince), open: false };
-}
-
-function clockTip(c: Meta["clock"]): string {
-  return c.later_opens == null
-    ? C.clockTip(c.soak_mm, c.opens, c.closes)
-    : C.clockTipLater(c.soak_mm, c.opens, c.later_opens, c.closes);
 }
 
 // ---------------------------------------------------------------- square details (read on tap)
@@ -118,49 +98,7 @@ export async function loadCellDetail(base: string, ix: CellsIndex, i: number, da
   };
 }
 
-// ---------------------------------------------------------------- the score breakdown (as V5)
-/** Rain in whole mm, but with one decimal just under the soaking line (19.9 mm is not 20 mm). */
-const rainMM = (mm: number, soak: number) => (mm < soak && Math.round(mm) >= soak ? T.num(mm) : String(Math.round(mm)));
-
-function factorText(name: string, inp: number[] | null, f: number, date: string, soak: number): string {
-  if (name === "season_altitude") return T.monthLong[Number(date.slice(5, 7)) - 1];
-  if (name === "shade") return `${Math.round(f * 100)}/100`;
-  if (!inp) return "";
-  const [r30, pulse, t7, soil, frost] = inp;
-  switch (name) {
-    case "rain_total": return `${Math.round(r30)} mm`;
-    case "rain_pulse": return C.in3days(rainMM(pulse, soak));
-    case "temperature": return `${C.tempAvg(T.num(t7))}${frost >= 1 ? C.frost(Math.round(frost)) : ""}`;
-    case "soil_moisture": return C.soilPct(Math.round(soil));
-  }
-  return "";
-}
-
-/** The water gate in plain words: one text line under the six parts (scoring.yaml score.water_gate). */
-function gateRow(inp: number[] | null, meta: Meta): string {
-  const g = meta.water_gate;
-  if (!g?.enabled || !inp || inp.length < 6) return "";
-  const mm = inp[5];
-  const raw = inp.length >= 8 ? inp[6] : Math.max(0, Math.min(1, mm / g.full_at_mm)) * 100;
-  // Never round a small cut up to "no cut" (19.9 mm is not 20 mm; the clock agrees).
-  const full = raw >= 100;
-  const pct = full ? 100 : Math.min(99, Math.round(raw));
-  // Just under the line: show the decimal, so "20 mm" never appears for 19.9 mm.
-  const mmText = rainMM(mm, g.full_at_mm);
-  const age = inp.length >= 8 ? Math.round(inp[7]) : -1;
-  const ago = C.gateAgo(age);
-  const word = full ? C.gateWord.yes : mm < 2 ? C.gateWord.no : C.gateWord.partly;
-  let val: string;
-  if (full) val = C.gateFull(mmText, ago);
-  else if (mm < 2) val = C.gateNone(pct);
-  else if (mm >= g.full_at_mm) val = C.gateOld(mmText, ago, pct);
-  else val = C.gateShort(mmText, ago, g.full_at_mm, pct);
-  const tip = C.gateTip(g.days, g.full_at_mm);
-  return `<li class="why-row" data-tip="${esc(tip)}">
-      <div class="why-top"><span>${C.gateLabel(word)}</span></div>
-      <div class="why-val">${esc(val)}</div></li>`;
-}
-
+// ---------------------------------------------------------------- the score breakdown (forest x weather)
 /** STAGING: the forest x weather breakdown. Two groups (where, when), one bar per part, then the rain and
  *  soil that are no longer in the score, as information. Inputs are read by name (cells_info.json). */
 function breakdownFxW(d: CellDetail, meta: Meta, day: number, ix: CellsIndex): string {
@@ -172,7 +110,10 @@ function breakdownFxW(d: CellDetail, meta: Meta, day: number, ix: CellsIndex): s
     const pct = Math.round(Math.max(0, Math.min(1, f)) * 100);
     let text = "";
     if (n === "forest") text = C.forestVal(Math.round(val("tree_cover_pct")), Math.round(val("not_pine_pct")));
-    else if (n === "temperature") text = factorText("temperature", d.inputs, f, date, meta.clock.soak_mm);
+    else if (n === "temperature") {
+      const t7 = val("t7_mean_c"), frost = val("frost_days");
+      text = `${C.tempAvg(T.num(t7))}${frost >= 1 ? C.frost(Math.round(frost)) : ""}`;
+    }
     else if (n === "season_altitude") text = T.monthLong[Number(date.slice(5, 7)) - 1];
     else if (n === "first_rain") {
       const age = Math.round(val("first_rain_age_d"));
@@ -197,19 +138,8 @@ const addDays = (iso: string, n: number) => {
 
 function breakdown(d: CellDetail | null, meta: Meta, day: number, ix?: CellsIndex | null): string {
   if (!d) return `<p class="muted small">${C.loadingParts}</p>`;
-  if (!d.factors) return `<p class="muted small">${C.noParts}</p>`;
-  if (meta.score && ix) return breakdownFxW(d, meta, day, ix);
-  const date = meta.days[day].date;
-  const rows = Object.keys(meta.weights).map((n, i) => {
-    const f = d.factors![i];
-    const pct = Math.round(Math.max(0, Math.min(1, f)) * 100);
-    const w = Math.round(meta.weights[n] * 100);
-    return `<li class="why-row" data-tip="${esc(FACTOR_TIP[n])} ${C.countsTip(w)}">
-      <div class="why-top"><span>${FACTOR_LABEL[n]}</span><span class="muted">${C.counts(w)}</span></div>
-      <div class="why-bar" role="img" aria-label="${C.barLabel(FACTOR_LABEL[n], pct)}"><i style="width:${pct}%;background:${scoreColour(pct)}"></i></div>
-      <div class="why-val">${esc(factorText(n, d.inputs, f, date, meta.clock.soak_mm))}</div></li>`;
-  }).join("") + gateRow(d.inputs, meta);
-  return `<ul class="why-list">${rows}</ul>`;
+  if (!d.factors || !meta.score || !ix) return `<p class="muted small">${C.noParts}</p>`;
+  return breakdownFxW(d, meta, day, ix);
 }
 
 // ---------------------------------------------------------------- the card
@@ -222,7 +152,8 @@ const dist = (x: number) => (x < 0 ? "–" : x < 1000 ? `${Math.round(x / 10) * 
 
 export interface CardInput {
   props: Record<string, number>;       // the square's map properties (tree, band, elev, s<day>, p<day>, o<day>)
-  shade?: Record<string, number>;      // the 50 m shade square tapped, close up (sh, fa, va, ls, el)
+  closeUp?: boolean;                   // STAGING: tapped close up, on the 50 m map
+  patch?: number | null;               // STAGING: the 50 m patch's number read from the map (undefined = still reading)
   detail: CellDetail | null;           // null while loading
   failed?: boolean;                    // the details could not load
   open: boolean;                       // score breakdown shown?
@@ -233,21 +164,17 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
   const raw = p[`s${day}`];
   const square = raw === undefined || raw === null ? null : Number(raw);     // the 250 m square's score
   const d = c.detail;
-  // Lab, the 50 m heat map: a tapped 50 m patch has its own number (the square's score, moved by
-  // how much shadier the patch is than its square). It needs the square's shade part, which comes
-  // with the details, so the number waits for them rather than showing one value and then another.
-  const fine = !!meta.heat50 && !!c.shade && square !== null;
-  const shadeIx = Object.keys(meta.weights).indexOf("shade");
-  const sq = d?.factors && shadeIx >= 0 ? Math.round(d.factors[shadeIx] * 100) : null;   // square shade, 0-100
-  const patch = fine && sq !== null ? heat50(square!, Number(c.shade!.sh), sq, meta.heat50!.shade_strength) : null;
-  const waiting = fine && !d && !c.failed;
+  // Lab, the 50 m heat map: a tapped 50 m patch has its own number (the square's score, moved by how much shadier
+  // the patch is than its square). STAGING: read straight from the 50 m map under the finger (heat50.ts readPatch).
+  const fine = !!meta.heat50 && !!c.closeUp && square !== null;
+  const patch = fine && typeof c.patch === "number" ? c.patch : null;
+  const waiting = fine && c.patch === undefined && !c.failed;
   const v = patch ?? square;
   const month = Number(meta.days[day].date.slice(5, 7));
   
   // 1. Rating word. Tap it for the score breakdown.
   const fineNote = patch !== null
-    ? `<p class="muted small fine-note" data-tip="${C.fineTip}">
-        ${C.fineNote(patch, square!, Number(c.shade!.sh), sq!)}</p>`
+    ? `<p class="muted small fine-note" data-tip="${C.fineTip}">${C.fineNote(patch, square!)}</p>`
     : fine && !waiting ? `<p class="muted small fine-note">${C.fineFail}</p>` : "";
   const rating = v === null
     ? `<p class="rating-none"><b>${C.notScored}</b></p>`
@@ -259,7 +186,7 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
           <span class="rating-sub">${C.ratingSub(v)}</span></span>
         <span class="rating-more" aria-hidden="true">${c.open ? "▴" : "▾"}</span></button>
       <div class="why" id="why" ${c.open ? "" : "hidden"}>
-        <p class="muted small">${meta.score ? C.whyFxW : C.why}${patch !== null ? C.whyWhole : ""}</p>
+        <p class="muted small">${C.whyFxW}${patch !== null ? C.whyWhole : ""}</p>
         ${breakdown(d, meta, day, meta.cells)}</div>${fineNote}`;
 
   // 2. Mushrooms in season here (this square's trees and altitude, this month): photo and name.
@@ -279,7 +206,7 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
     <li data-tip="${C.treesTip}"><span aria-hidden="true">🌲</span> <b>${C.treesLabel}</b> ${TREES[Number(p.tree)] ?? C.forest}</li>
     <li data-tip="${C.altTip}"><span aria-hidden="true">⛰</span> <b>${C.altLabel}</b> ${Number(p.elev).toLocaleString(T.locale)} m · ${C.band(BANDS[Number(p.band)] ?? "")}</li>
     <li data-tip="${C.nearTip}"><span aria-hidden="true">🚙</span> <b>${C.nearLabel}</b> ${road}</li>
-    ${c.shade ? `<li data-tip="${C.shadeTip(c.shade.fa, c.shade.va, c.shade.ls)}"><span aria-hidden="true">🌗</span> <b>${C.shadeLabel}</b> ${c.shade.sh}/100</li>` : ""}</ul>`;
+    </ul>`;
 
   // 4. Google Maps link (free, no key). None for squares in or by a nature reserve.
   // Lab (Real, 14 Nov 2026): the two buttons V5 had, side by side: drive there + share the location.
@@ -297,27 +224,14 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
     </div>`
     : d ? `<p class="muted small">${C.noDirections}</p>` : "";
 
-  // 5. Mushroom clock, last. STAGING: the date of the season's first good rain here (a<day> = days since it).
-  if (meta.first_rain && p[`a${day}`] !== undefined) {
-    const age = Number(p[`a${day}`]);
-    const fr = meta.first_rain;
-    const text = age < 0 ? C.firstRainNone(fr.mm)
-      : C.firstRainHere(fmtDay(addDays(meta.days[day].date, -age), { day: "numeric", month: "long" }));
-    const clockFr = `<p class="clock ${age >= 7 ? "open" : ""}" data-tip="${esc(C.firstRainTip(fr.mm))}"><span aria-hidden="true">⏱</span>
-    <b>${C.clockLabel}</b> ${esc(text)}</p>`;
-    const whatFr = c.shade ? (meta.heat50 ? C.whatPatch : C.whatSpot) : C.whatSquare;
-    return `<div class="card-bar"><span class="muted small">${whatFr}</span>
-      <button type="button" class="card-x" data-card-close aria-label="${C.closeCard}" data-tip="${C.closeCardTip}">✕</button></div>
-    ${rating}${season}${facts}${maps}${clockFr}
-    ${c.failed ? `<p class="muted small">${C.failed}</p>` : ""}
-    <p class="no-rakes" data-tip="${RAKES_TIP}">${C.noRakes}</p>`;
-  }
-  const clk = clockSentence(Number(p[`p${day}`]), meta.clock,
-    p[`o${day}`] === undefined ? meta.clock.opens : Number(p[`o${day}`]));
-  const clock = `<p class="clock ${clk.open ? "open" : ""}" data-tip="${esc(clockTip(meta.clock))}"><span aria-hidden="true">⏱</span>
-    <b>${C.clockLabel}</b> ${clk.text}${meta.clock.counted_from ? ` <span class="muted">${esc(C.countedFrom(fmtDay(meta.clock.counted_from, { day: "numeric", month: "long" })))}</span>` : ""}</p>`;
-
-  const what = c.shade ? (meta.heat50 ? C.whatPatch : C.whatSpot) : C.whatSquare;
+  // 5. Mushroom clock, last: the date of the season's first good rain here (a<day> = days since it, -1 = none yet).
+  const fr = meta.first_rain;
+  const age = Number(p[`a${day}`] ?? -1);
+  const clockText = !fr ? "" : age < 0 ? C.firstRainNone(fr.mm)
+    : C.firstRainHere(fmtDay(addDays(meta.days[day].date, -age), { day: "numeric", month: "long" }));
+  const clock = fr ? `<p class="clock ${age >= 7 ? "open" : ""}" data-tip="${esc(C.firstRainTip(fr.mm))}"><span aria-hidden="true">⏱</span>
+    <b>${C.clockLabel}</b> ${esc(clockText)}</p>` : "";
+  const what = c.closeUp && meta.heat50 ? C.whatPatch : C.whatSquare;
   return `<div class="card-bar"><span class="muted small">${what}</span>
       <button type="button" class="card-x" data-card-close aria-label="${C.closeCard}" data-tip="${C.closeCardTip}">✕</button></div>
     ${rating}${season}${facts}${maps}${clock}

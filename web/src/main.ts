@@ -17,7 +17,7 @@ import { mountAgree, mountEmergency } from "./ui/safety";
 import { applyTheme, systemTheme } from "./ui/theme";
 import { hideMapTip as hideTip, mountTips, showAt } from "./ui/tips";
 import { renderLegend } from "./ui/legend";
-import type { Heat50 } from "./map/heat50";
+import { readPatch, type Heat50 } from "./map/heat50";
 import { mountSpecies } from "./ui/species";
 import { FullMap, readUrlView, trackMapReady } from "./ui/fullmap";
 import { countAction, countPage, mountCounter } from "./count";
@@ -62,18 +62,16 @@ async function main() {
   const protocol = new Protocol();
   maplibregl.addProtocol("pmtiles", protocol.tile);
 
-  const [meta, cellsIndex, hasShade, heatFile] = await Promise.all([
+  const [meta, cellsIndex, heatFile] = await Promise.all([
     fetch(abs("data/meta.json"), { cache: "no-cache" }).then((r) => r.json() as Promise<Meta>),
     fetch(abs("data/cells_info.json"), { cache: "no-cache" }).then((r) => (r.ok ? r.json() as Promise<CellsIndex> : null)).catch(() => null),
-    // The 50 m shade map is published? (The dev server answers missing files with the HTML page.)
-    fetch(abs(pmtiles("tiles/shade50.pmtiles")), { method: "HEAD" })
-      .then((r) => r.ok && (r.headers.get("content-type") ?? "").indexOf("html") < 0).catch(() => false),
     // Lab: the 50 m heat map, if it was made (scripts/lab-heat50.py).
     fetch(abs("data/heat50.json"), { cache: "no-cache" })
       .then((r) => (r.ok && (r.headers.get("content-type") ?? "").indexOf("html") < 0 ? r.json() as Promise<Heat50> : null)).catch(() => null),
   ]);
-  // Only when it was made from this very weather update and the shade squares are there for taps.
-  const heat = heatFile && hasShade && heatFile.weather_run === meta.weather_run ? heatFile : null;
+  // Only when it was made from this very weather update. STAGING: taps read the patch from this map itself
+  // (heat50.ts readPatch), so the separate 50 m shade file is no longer published or loaded.
+  const heat = heatFile && heatFile.weather_run === meta.weather_run ? heatFile : null;
   meta.cells = cellsIndex;                             // STAGING: the card reads the new score parts by name
   if (heat) meta.heat50 = heat;
 
@@ -93,7 +91,7 @@ async function main() {
   const ver = encodeURIComponent(`${meta.generated_utc}-${__BUILD_ID__}`);
   const v = (p: string) => `${abs(p)}?v=${ver}`;
   const urls = { terrain: v(pmtiles("tiles/terrain.pmtiles")), cells: v(pmtiles("data/cells.pmtiles")),
-    reserves: abs("data/reserves.geojson"), shade: hasShade ? v(pmtiles("tiles/shade50.pmtiles")) : undefined,
+    reserves: abs("data/reserves.geojson"),
     heat: heat ? v(pmtiles("data/heat50.pmtiles")) : undefined,
     trees: meta.tree_map ? v(pmtiles("data/trees.pmtiles")) : undefined,
     history: meta.history ? v(pmtiles("data/history.pmtiles")) : undefined };  // STAGING: the Year replay      // STAGING: the Tree map
@@ -221,7 +219,7 @@ async function main() {
     onCardClosed: () => { picked = null; applySelection(); },
     openSpecies,
   });
-  const drawLegend = () => renderLegend(legendEl, panel.view, map.getZoom(), hasShade, !!heat);
+  const drawLegend = () => renderLegend(legendEl, panel.view, map.getZoom(), !!heat);
   drawLegend();
   map.on("zoom", drawLegend);
 
@@ -268,22 +266,27 @@ async function main() {
     if (!f) { panel.closeCard(); return; }
     const props = f.properties as Record<string, number>;
     const i = Number(props.i);
-    // Close up, the 50 m shade square under the finger too (terrain only).
-    const shadeF = map.getLayer("shade-fill") && map.getZoom() >= 11.5
-      ? map.queryRenderedFeatures(point, { layers: ["shade-fill"] })[0] : undefined;
-    const shade = shadeF ? (shadeF.properties as Record<string, number>) : undefined;
-    // The dot and the view sit in the middle of the tapped square, not where the finger landed.
+    // Close up (STAGING): the 50 m patch's number, read from the 50 m map under the finger.
+    const closeUp = !!heat && !!urls.heat && map.getZoom() >= 11.5;
+    // The dot and the view sit in the middle of the tapped square; close up, on the spot that was tapped.
     const cellParts = map.querySourceFeatures("cells", { sourceLayer: "cells", filter: ["==", ["get", "i"], i] });
-    const centre = (shadeF ? middle([shadeF.geometry]) : middle([f.geometry, ...cellParts.map((p) => p.geometry)])) ?? lngLat;
-    picked = { i, lngLat: centre, small: shadeF ? shadeF.geometry : null };
+    const centre = closeUp ? lngLat : middle([f.geometry, ...cellParts.map((p) => p.geometry)]) ?? lngLat;
+    picked = { i, lngLat: centre, small: null };
     applySelection();
     countAction("square-card");                        // that a square was opened, never which one
-    panel.showCard({ props, shade, detail: null });
+    let detail: Awaited<ReturnType<typeof loadCellDetail>> | null = null, failed = false;
+    let patch: number | null | undefined = closeUp ? undefined : null;
+    const show = (same: boolean) => { if (picked?.i === i) panel.showCard({ props, closeUp, patch, detail, failed }, same); };
+    show(false);
+    if (closeUp) {
+      readPatch(urls.heat!.replace(/^pmtiles:\/\//, ""), lngLat.lng, lngLat.lat)
+        .then((v) => { patch = v; show(true); }).catch(() => { patch = null; show(true); });
+    }
     if (cellsIndex) {
       loadCellDetail(abs("data/"), cellsIndex, i, day)
-        .then((detail) => { if (picked?.i === i) panel.showCard({ props, shade, detail }, true); })
-        .catch(() => { if (picked?.i === i) panel.showCard({ props, shade, detail: null, failed: true }, true); });
-    } else panel.showCard({ props, shade, detail: null, failed: true }, true);
+        .then((d) => { detail = d; show(true); })
+        .catch(() => { failed = true; show(true); });
+    } else { failed = true; show(true); }
     // Keep the tapped square in view, above the panel on phones / beside it on computers.
     const pad = phone.matches ? { bottom: sheet.offsetHeight, top: 0, left: 0, right: 0 }
       : { left: sheet.offsetWidth + 32, top: 0, bottom: 0, right: 0 };

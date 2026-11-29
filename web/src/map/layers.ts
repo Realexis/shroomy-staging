@@ -1,5 +1,5 @@
 // Our data layers on top of the basemap: hill shading, today's 250 m forest squares,
-// the 50 m shade squares close up, the rain replay and the closed nature reserves. (Shroomy Lite: today only.)
+// the 50 m map close up, the rain replay and the closed nature reserves. (Shroomy Lite: today only.)
 import type { ExpressionSpecification, Map as MlMap } from "maplibre-gl";
 import type { Theme } from "./style";
 import { T } from "../i18n";
@@ -70,9 +70,7 @@ const cellOpacity = (v: View) => ["interpolate", ["linear"], ["to-number", ["get
   0, 0.62, 50, 0.7, 65, 0.85, 80, 0.95] as unknown as ExpressionSpecification;
 export const RAIN1_STOPS: [number, string][] = [[0, "rgba(217,232,242,0)"], [0.5, "#cfe3f0"], [3, "#9cc9e8"], [8, "#4f97d1"], [15, "#2a5fae"], [30, "#1b2f7a"]];
 
-// Shade (50 m, close up): sunny = pale sand, deep shade = deep teal (same as V5).
-export const SHADE_STOPS: [number, string][] = [[0, "#f1e3b5"], [35, "#b9c98f"], [55, "#5f9e86"], [75, "#2f6f78"], [100, "#183a5a"]];
-/** From this zoom the 50 m shade squares cover the forest (they fade in from 11.5). */
+/** From this zoom the 50 m map (heat50) shows close up (it fades in from 11.5). */
 export const SHADE_ZOOM = 12;
 
 const WEATHER_CREDIT = "Weather: Open-Meteo.com (CC BY 4.0)";
@@ -116,7 +114,7 @@ function hatch(theme: Theme): ImageData {
   return g.getImageData(0, 0, s, s);
 }
 
-export interface LayerUrls { terrain: string; reserves: string; cells: string; shade?: string; trees?: string; history?: string;
+export interface LayerUrls { terrain: string; reserves: string; cells: string; trees?: string; history?: string;
   heat?: string; }                     // Lab: the 50 m heat map picture (scripts/lab-heat50.py)
 
 export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) {
@@ -195,9 +193,6 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
       "hillshade-accent-color": "rgba(0,0,0,0)",
     },
   }, firstSymbol);
-  // 50 m shade squares (island-wide, terrain only) when zoomed in: the double tap lands here.
-  // Under the selection outline, so the tapped 250 m square still shows.
-  const shadeOn = ["interpolate", ["linear"], ["zoom"], 11.5, 0, 12.3, 0.85] as unknown as ExpressionSpecification;
   // Lab: the 50 m heat map. One picture, the same colours as the 250 m squares, sharp patches.
   if (urls.heat) {
     map.addSource("heat50", { type: "raster", url: `pmtiles://${urls.heat}`, tileSize: 256 });
@@ -206,15 +201,6 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
       layout: { visibility: v.mode === "conditions" ? "visible" : "none" },
       paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0, 12.3, 1] as unknown as ExpressionSpecification,
         "raster-resampling": "nearest", "raster-fade-duration": 150 },
-    }, firstSymbol);
-  }
-  if (urls.shade) {
-    map.addSource("shade", { type: "vector", url: `pmtiles://${urls.shade}` });
-    map.addLayer({
-      id: "shade-fill", type: "fill", source: "shade", "source-layer": "hotspots", minzoom: 11.5,
-      layout: { visibility: v.mode === "conditions" ? "visible" : "none" },
-      // With the heat map the shade squares are invisible: they only tell a tap which patch it hit.
-      paint: { "fill-color": ramp(["get", "sh"], SHADE_STOPS), "fill-opacity": urls.heat ? 0 : shadeOn, "fill-antialias": false },
     }, firstSymbol);
   }
   map.addLayer({ id: "cells-selected-halo", type: "line", source: "cells", "source-layer": "cells",
@@ -257,7 +243,7 @@ export function applyView(map: MlMap, v: View) {
     if (v.mode === "trees" && v.tree) setTreeView(map, v.tree);
   }
   const heat = !!map.getLayer("heat50");
-  for (const id of ["shade-fill", "terrain-detail", "heat50"]) {
+  for (const id of ["terrain-detail", "heat50"]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", other || (heat && id === "terrain-detail") ? "none" : "visible");
   }
   if (replay && !year) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));

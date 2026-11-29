@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import config
-from ..export.web import _write_geojson, write_pmtiles
+from ..export.files import _write_geojson, write_pmtiles
 from ..score import factors as F
 from ..score import when as WN
 from ..score import where as WH
@@ -156,7 +156,7 @@ def export(public, g, rows, cols, today: str):
         feats.append({"type": "Feature", "properties": pr, "geometry": {"type": "Polygon", "coordinates": [list(zip(xs, ys))]}})
     gj = public / "history.geojson"
     _write_geojson(gj, feats)
-    write_pmtiles(gj, public / "history.pmtiles", "history", 6, 13)
+    write_pmtiles(gj, public / "history.pmtiles", "history", 6, 12)   # zoom 12 is enough for 250 m squares
     gj.unlink()
     island = [round(float(Y[Y[:, k] != NONE, k].mean()), 1) if (Y[:, k] != NONE).any() else None for k in range(FRAMES)]
     missing = [d for d, v in zip(dates, island) if v is None]

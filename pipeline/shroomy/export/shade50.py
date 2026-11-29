@@ -24,7 +24,7 @@ from rasterio.windows import Window
 from .. import config
 from ..grid import block_mean, habitat_grid
 from .hotspots import shade_window
-from .web import write_pmtiles
+from .files import write_pmtiles
 
 OUT = config.ROOT / "web" / "public" / "tiles" / "shade50.pmtiles"
 RES = 50

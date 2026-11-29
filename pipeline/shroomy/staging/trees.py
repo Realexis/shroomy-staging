@@ -13,7 +13,7 @@ import numpy as np
 from pyproj import Transformer
 
 from .. import config
-from ..export.web import _write_geojson, write_pmtiles
+from ..export.files import _write_geojson, write_pmtiles
 from ..score import where as WH
 
 MIN_COVER = 0.10
@@ -40,7 +40,7 @@ def export(public, g, forest_rows, forest_cols):
                       "geometry": {"type": "Polygon", "coordinates": [list(zip(xs, ys))]}})
     gj = public / "trees.geojson"
     _write_geojson(gj, feats)
-    write_pmtiles(gj, public / "trees.pmtiles", "trees", 6, 13)
+    write_pmtiles(gj, public / "trees.pmtiles", "trees", 6, 12)   # zoom 12 is enough for 250 m squares
     gj.unlink()
     dom = np.argmax(np.stack([d["pine"], d["oak"], d["other"]]), axis=0)[rows, cols]
     info = {"squares": int(len(rows)), "min_cover_pct": int(MIN_COVER * 100),

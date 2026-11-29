@@ -89,3 +89,12 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   only for live's squares (card leaves them out otherwise).
 - Card tree label from our tree map (biggest group; black pine from 1,273 m). 2018 forest map and the rock map are no
   longer used: removed from About and credits. Tag before the switch: `staging-before-forest-switch`.
+
+## 2026-11-29: cleanup (Real's list) — tag `staging-before-cleanup-run` before it
+- Site: scores for 2 days (today + tomorrow fallback) instead of 8; square files (map, year, trees) to zoom 12;
+  the 50 m shade file is no longer published or loaded: a close-up tap reads the patch number from the 50 m map
+  (exact colour -> number, WebGL). Close-ups download ~75% less (zoom 12 view: 4.3 MB shade + 0.9 MB map -> 0.9 MB).
+- Robot: weekly reset of the site branch history (force-push to the staging site branch only), deletes its build
+  folder after publishing.
+- Code: old six-part score, habitat building, previews, rain-station experiments, old tests, settings and text
+  removed. Weather download and everything needed to run on our own kept (README "Before going live").

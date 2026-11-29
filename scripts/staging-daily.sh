@@ -80,6 +80,8 @@ rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=CNAME "$DIST/
 (cd "$ROOT/web" && VITE_OTHER_LANG_URL=el/ npm run build >"$WORK/build.log" 2>&1) || { tail -30 "$WORK/build.log"; fail "site build failed"; }
 rsync -a "$EL/" "$DIST/el/"
 rm -f "$DIST/CNAME"
+# The 50 m shade squares stay on this Mac (the 50 m map is made from them); the site reads taps from the 50 m map.
+rm -f "$DIST/tiles/shade50.pmtiles" "$DIST/tiles/shade50.pmtiles.zip"
 
 # 4. check
 bash "$ROOT/scripts/staging-check.sh" "$DIST" || fail "staging check failed"
@@ -89,21 +91,41 @@ CLONE="$WORK/site"
 if [ ! -d "$CLONE/.git" ]; then rm -rf "$CLONE"; git clone -q --filter=blob:none --branch gh-pages "$SITE_REPO" "$CLONE"; fi
 only_staging "$CLONE"
 cd "$CLONE"
+# Weekly (Mondays, or once the site branch has 8+ updates): start the site branch afresh with one commit, so the
+# staging repo does not grow ~25 MB a day (Real, 29 Nov 2026). Only ever the staging site branch; code and tags stay.
+WHO=(-c user.name="$(git -C "$ROOT" config user.name)" -c user.email="$(git -C "$ROOT" config user.email)")
 for try in 1 2 3; do
   git fetch -q origin gh-pages
   git reset -q --hard origin/gh-pages
   rsync -a --delete --exclude=.git --exclude=.nojekyll --exclude=README.md "$DIST/" ./
   [ -e CNAME ] && fail "CNAME in the site folder"
+  RESET=""
+  if [ "$(TZ=Asia/Nicosia date +%u)" = 1 ] || [ "$(git rev-list --count origin/gh-pages)" -ge 8 ] || [ -n "${RESET_HISTORY:-}" ]; then RESET=1; fi
   git add -A
-  if git diff --cached --quiet; then say "nothing new to publish"; break; fi
-  git -c user.name="$(git -C "$ROOT" config user.name)" -c user.email="$(git -C "$ROOT" config user.email)" \
-    commit -q -m "Staging: daily update $TODAY"
+  if [ -z "$RESET" ] && git diff --cached --quiet; then say "nothing new to publish"; break; fi
   only_staging "$CLONE"
-  if git push -q "$SITE_REPO" HEAD:gh-pages; then say "✓ published"; break; fi
+  if [ -n "$RESET" ]; then
+    git checkout -q --orphan "fresh-$TODAY"
+    git add -A
+    git "${WHO[@]}" commit -q -m "Staging site, $TODAY (history reset weekly: only the latest site is kept)"
+    if git push -q --force "$SITE_REPO" HEAD:gh-pages; then
+      say "✓ published (site history reset to one commit)"
+      # drop the old history from this Mac's copy too
+      git fetch -q origin gh-pages && git checkout -q -B gh-pages origin/gh-pages
+      git for-each-ref --format='%(refname:short)' refs/heads | grep -v '^gh-pages$' | xargs -n1 git branch -q -D 2>/dev/null || true
+      git reflog expire --expire=now --all && git gc -q --prune=now || true
+      break
+    fi
+  else
+    git "${WHO[@]}" commit -q -m "Staging: daily update $TODAY"
+    if git push -q "$SITE_REPO" HEAD:gh-pages; then say "✓ published"; break; fi
+  fi
   [ "$try" = 3 ] && fail "could not push to the staging site"
   sleep 20
 done
 echo "$TODAY" > "$WORK/last_ok"
+# The finished build is no longer needed (Real: save disk); the next run makes it again.
+rm -rf "$DIST" "$EL"
 say "✓ done: $SITE"
 }
 main "$@"
