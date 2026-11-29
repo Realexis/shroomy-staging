@@ -366,7 +366,7 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 :lang(el) .start-btns .chip-btn { flex: 1 1 0; white-space: normal; padding: 4px 10px; line-height: 1.2; }
 @media (max-width: 899px) {
   :lang(el) .map-legend { width: 218px; }
-  :lang(el) .ml-closed { white-space: nowrap; font-size: 13px; }
+  :lang(el) .ml-closed { white-space: nowrap; font-size: 11px; }
   :root.full-map:lang(el) .map-legend { width: 176px; }
 }
 @media (max-width: 480px) {
@@ -413,3 +413,6 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 .tree-key .tree-dot { display: inline-block; }
 /* STAGING: the Year replay button is just a mushroom (Real), first in the row. */
 .seg button.icon-only { flex: 0 0 auto; padding: 6px 14px; font-size: 1.25rem; }
+/* STAGING (Real, 29 Nov 2026): the "Reserve: closed" line smaller, so the colour key covers less of the island. */
+.ml-closed { font-size: 0.8em; gap: 5px; margin-top: 3px; line-height: 1.2; }
+.ml-closed .swatch-closed { width: 15px; height: 9px; border-width: 1px; }

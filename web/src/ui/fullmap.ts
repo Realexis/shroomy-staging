@@ -54,7 +54,7 @@ export function trackMapReady(map: maplibregl.Map, hasLayers: () => boolean) {
 /** The "Full map" button (a map control) and the mode itself. */
 export class FullMap implements maplibregl.IControl {
   on = false;
-  private btn!: HTMLButtonElement;
+  private btn?: HTMLButtonElement;               // only when added as a map button (staging: not)
   private exitBtn: HTMLButtonElement;
   private line: HTMLDivElement;
 
@@ -97,7 +97,7 @@ export class FullMap implements maplibregl.IControl {
     return div;
   }
 
-  onRemove() { this.btn.parentElement?.remove(); }
+  onRemove() { this.btn?.parentElement?.remove(); }
 
   /** The whole island, north up, flat, fitted to the whole window (same in every version). */
   frame() {
@@ -121,7 +121,7 @@ export class FullMap implements maplibregl.IControl {
       if (focus) this.exitBtn.focus({ preventScroll: true });
     } else {
       this.hooks.after();
-      if (focus) this.btn.focus({ preventScroll: true });
+      if (focus) this.btn?.focus({ preventScroll: true });
     }
     this.hooks.busy();
   }

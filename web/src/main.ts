@@ -164,7 +164,7 @@ async function main() {
   // Full map mode (whole island, flat, north up; for screenshots) and <html data-map-ready>.
   const mapBusy = trackMapReady(map, () => !!map.getLayer("cells-fill"));
   const fullMap = new FullMap(map, { before: () => hideTip(), after: () => fitCyprus(), busy: mapBusy });
-  map.addControl(fullMap, "top-right");
+  // STAGING (Real, 29 Nov 2026): no Full map button. Full map mode stays for screenshot links (?full=1).
   if (urlView.full) fullMap.set(true, false);
 
   // ------------------------------------------------------------ the panel and the tapped square
