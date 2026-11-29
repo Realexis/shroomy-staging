@@ -26,7 +26,7 @@ export function renderLegend(el: HTMLElement, v: View, zoom: number, hasHeat = f
     <div class="ml-title">${k.title}</div>
     <div class="ml-bar" style="background:${gradient(k.stops)}" aria-hidden="true"></div>
     <div class="ml-scale"><span>${k.left}</span><span aria-hidden="true">→</span><span>${k.right}</span></div>
-    ${fine ? `<div class="ml-note">${L.fineNote}</div>` : ""}
+    ${/* UX (Real, 29 Nov 2026): no "50 m patches · shade counted in" line close up */ ""}
     ${replay ? "" : `<div class="ml-closed"><span class="swatch-closed" aria-hidden="true"></span> ${L.reserve}</div>`}`;
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   el.dataset.tip = k.tip;
