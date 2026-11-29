@@ -303,6 +303,7 @@ async function main() {
   /** Open the card of the square under this point (or close the card if there is none). */
   const pick = (point: maplibregl.Point, lngLat: maplibregl.LngLat) => {
     if (panel.mode !== "conditions" || !map.getLayer("cells-fill")) return;
+    const cover = phoneCover();                       // UX: measured before the card replaces the panel's content
     const f = map.queryRenderedFeatures(point, { layers: ["cells-fill"] })[0];
     if (!f) { panel.closeCard(); return; }
     const props = f.properties as Record<string, number>;
@@ -329,10 +330,16 @@ async function main() {
         .catch(() => { failed = true; show(true); });
     } else { failed = true; show(true); }
     // Keep the tapped square in view, above the panel on phones / beside it on computers.
-    const pad = phone.matches ? { bottom: sheet.offsetHeight, top: 0, left: 0, right: 0 }
+    const pad = phone.matches ? { bottom: cover ?? sheet.offsetHeight, top: 0, left: 0, right: 0 }
       : { left: sheet.offsetWidth + 32, top: 0, bottom: 0, right: 0 };
     map.easeTo({ center: centre, padding: pad, duration: 400 });
   };
+
+  /** UX: phones, panel tucked away (ui/tuck.ts): how much of the map it still covers; null = the panel is up. */
+  function phoneCover(): number | null {
+    if (!sheet.classList.contains("tucked")) return null;
+    return Math.max(0, map.getContainer().getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
+  }
 
   /** Double tap: zoom in, centred on that exact spot. From the whole island it goes in two steps
    *  (district, then the 250 m squares): in one leap a finger a few pixels off lands kilometres away. */
@@ -340,7 +347,7 @@ async function main() {
     const z = map.getZoom();
     const target = z < DISTRICT_ZOOM - 0.25 ? DISTRICT_ZOOM
       : z < SQUARE_ZOOM - 0.25 ? SQUARE_ZOOM : Math.min(map.getMaxZoom(), z + 1);
-    const pad = phone.matches ? { bottom: sheet.offsetHeight, top: 0, left: 0, right: 0 }
+    const pad = phone.matches ? { bottom: phoneCover() ?? sheet.offsetHeight, top: 0, left: 0, right: 0 }
       : { left: sheet.offsetWidth + 32, top: 0, bottom: 0, right: 0 };
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.easeTo({ center: lngLat, zoom: target, padding: pad, duration: still ? 0 : 700 });

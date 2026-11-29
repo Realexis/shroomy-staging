@@ -9,9 +9,9 @@
 // - A handle (and a drag or flick on the tucked panel) brings it back up. Opened on purpose, it stays up while
 //   you keep zooming, until you close it or go back to the first view.
 // - Only transforms move (60 fps, no layout). "Reduce motion": a short fade instead of the slide.
-// - A square's card (250 m or 50 m) tucks the same way (Real, 29 Nov 2026): it opens in full; zooming in or out from
-//   there pushes it down until only its top (the "250 m forest square" bar and the rating) shows. Back at the zoom it
-//   opened at, it comes back up. A new tapped square opens in full again. The replay never tucks.
+// - A square's card (250 m or 50 m) follows the same rule (Real, 29 Nov 2026): zoomed in, it stays down with only its
+//   top two boxes in view (the "250 m forest square" bar and the rating); tapped while the panel is down, it slides in
+//   from below into that place and does not pop up. At the whole island it opens in full. The replay never tucks.
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { T } from "../i18n";
 
@@ -65,8 +65,8 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   let zooming = false;
   let away = false;                  // zoomed away from the first view since the panel last came back up
   let overflows = false;             // the content is taller than the panel (then it scrolls when open)
-  let view = "";                     // "start" | "card" | "replay": a new view starts afresh
-  let cardZoom: number | null = null;  // the zoom a card opened at
+  let view = "";                     // "start" | "card" | "replay"
+  let shown = 0;                     // how much of the panel stays in view when tucked (px), for the slide-in
   let dragging = false;
   let raf = 0, last = 0;
   let dist = 0, distDirty = true;   // how far the panel moves when fully tucked (px)
@@ -86,17 +86,16 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
     // Phones: the panel sits at the bottom, so it moves down by everything under the top row (the bottom padding,
     // which holds the phone's home-bar space, stays in view).
     // Computers: the side panel hangs 16 px from the top; it slides down until its buttons sit 8 px above the bottom.
-    dist = phone.matches
-      ? sheet.offsetHeight - btnsBottom - (parseFloat(getComputedStyle(sheet).paddingBottom) || 12)
-      : stage.clientHeight - 24 - btnsBottom;
+    const pad = phone.matches ? parseFloat(getComputedStyle(sheet).paddingBottom) || 12 : 8;
+    shown = btnsBottom + pad;
+    dist = phone.matches ? sheet.offsetHeight - shown : stage.clientHeight - 16 - shown;
     return (dist = Math.max(0, Math.round(dist)));
   };
 
-  /** Zoom levels away from "home": in from the first view (start view), or in or out from where a card opened. */
+  /** Zoom levels in from the first view (the whole island). */
   const off = () => {
-    const h = cardView() ? cardZoom : opt.firstZoom();
-    if (h === null) return 0;
-    return cardView() ? Math.abs(map.getZoom() - h) : map.getZoom() - h;
+    const h = opt.firstZoom();
+    return h === null ? 0 : map.getZoom() - h;
   };
   /** 0..1: how far the zoom alone pushes the panel down. */
   const zoomShare = () => Math.max(0, Math.min(1, (off() - FOLLOW_FROM) / (FOLLOW_TO - FOLLOW_FROM)));
@@ -187,20 +186,25 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   });
 
   // ------------------------------------------------------------ the panel's own changes
-  const fresh = () => { pinned = null; away = false; if (cardView()) cardZoom = map.getZoom(); };
   const changed = () => {
     distDirty = true;
     overflows = sheet.scrollHeight > sheet.clientHeight + 1;
-    const now = sheet.dataset.view ?? "";
-    if (now !== view) { view = now; fresh(); }
+    const was = view, now = sheet.dataset.view ?? "";
+    view = now;
+    if (now === "replay") pinned = null;                  // the replay is always in full; afterwards, by the zoom
     if (dragging) return;
     const g = target();
+    // Down, and the panel switches between the start view and a card: the new one slides in from below into the
+    // tucked place (it never pops up first).
+    if (was !== now && was !== "replay" && now !== "replay" && g === 1 && x > 1 && !still.matches) {
+      x = distance() + shown; v = 0; paint();
+      update(SETTLE);
+      return;
+    }
     // At rest and the same target (new text, a font that arrived): stay exactly there, no glide.
     if (!raf && !fade.on && g === goal) { x = g * distance(); v = 0; paint(); return; }
     update(SETTLE);
   };
-  // A newly tapped square (controls.ts): its card opens in full, from the zoom it was tapped at.
-  sheet.addEventListener("cardopen", () => { view = "card"; fresh(); });
   new MutationObserver(changed).observe(sheet, { attributes: true, attributeFilter: ["data-view"], childList: true });
   new ResizeObserver(changed).observe(sheet);
   new ResizeObserver(() => { distDirty = true; if (!dragging) changed(); }).observe(stage);
