@@ -13,9 +13,8 @@ export type Mode = "conditions" | "replay";
 
 /** What the map shows: today's score (day = index in meta.days), or one day of the rain replay. */
 export interface View { day: number; mode: Mode; replayIndex: number; layer: ReplayLayer; }
-/** What the replay shows, day by day: rain, temperature, soil for each 3 km weather square; STAGING: "season" =
- *  the WHEN part for each 250 m forest square, from 1 September (setSeasonInfo). */
-export type ReplayLayer = "rain" | "temp" | "soil" | "season";
+/** What the replay shows, day by day, for each ~3 km weather square. */
+export type ReplayLayer = "rain" | "temp" | "soil";
 
 // Score colours: calm at the low end, warm glow at the top. Lite: brighter top than V5
 // (V5: 70 #d9b44a, 85 #ee8e4a, 100 #ff6a4d), so "Good" and "Very good" stand out.
@@ -43,30 +42,10 @@ const cellColor = (v: View) => ramp(["to-number", ["get", `s${v.day}`], 0], SCOR
 export const TEMP_STOPS: [number, string][] = [[0, "#2b4c9b"], [8, "#6fa8dc"], [13, "#f3ecd2"], [18, "#f6c177"], [23, "#e07b39"], [30, "#a3261a"]];
 /** Water in the top 7 cm of soil (% of volume): dry = sand, wet = deep blue-green. */
 export const SOIL_STOPS: [number, string][] = [[5, "#ead9b0"], [15, "#b9cf8f"], [25, "#58a593"], [35, "#2a6f97"], [45, "#173a6b"]];
-/** STAGING, Season replay: how far the season has switched on (WHEN, 0..1): dark = not started, bright = on. */
-export const SEASON_STOPS: [number, string][] = [[0, "#3a3f4a"], [0.25, "#5c6f63"], [0.5, "#8fb35a"], [0.75, "#e9d34f"], [1, "#ffb347"]];
-export interface SeasonInfo { start: string; days: number; island: number[];
-  table: { low: number[]; mid: number[]; high: number[] }; window: [number, number, number, number]; }
-let SEASON: SeasonInfo | null = null;
-export const setSeasonInfo = (s: SeasonInfo | null | undefined) => { SEASON = s ?? null; };
-/** WHEN for every forest square on replay day k (days from 1 Sep), worked out on the map from each square's
- *  first-rain day "fr" and its height band (same maths as pipeline/shroomy/score/when.py). */
-function seasonColor(k: number): ExpressionSpecification {
-  const s = SEASON!;
-  const d = new Date(`${s.start}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + k);
-  const m = d.getUTCMonth();
-  const [w0, w1, w2, w3] = s.window;
-  const season = ["match", ["get", "band"], 1, s.table.low[m], 2, s.table.mid[m], 3, s.table.high[m], 0];
-  const age = ["-", k, ["to-number", ["get", "fr"], -1]];
-  const win = ["case", ["any", ["<", ["to-number", ["get", "fr"], -1], 0], ["<", age, 0]], 0,
-    ["interpolate", ["linear"], age, w0, 0, w1, 1, w2, 1, w3, 0]];
-  return ramp(["/", ["+", season, win], 2] as unknown as ExpressionSpecification, SEASON_STOPS);
-}
-const REPLAY: Record<Exclude<ReplayLayer, "season">, { prop: string; stops: [number, string][] }> = {
+const REPLAY: Record<ReplayLayer, { prop: string; stops: [number, string][] }> = {
   rain: { prop: "d", stops: RAIN1_STOPS }, temp: { prop: "t", stops: TEMP_STOPS }, soil: { prop: "m", stops: SOIL_STOPS },
 };
 const rainColor = (v: View): ExpressionSpecification => {
-  if (v.layer === "season") return ramp(0 as unknown as ExpressionSpecification, RAIN1_STOPS);
   const { prop, stops } = REPLAY[v.layer];
   const val = ["at", v.replayIndex, ["get", prop]] as unknown as ExpressionSpecification;
   if (v.layer === "rain") return ramp(["to-number", val, 0], stops);
@@ -128,13 +107,6 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
       "fill-opacity": urls.heat
         ? ["interpolate", ["linear"], ["zoom"], 11.5, cellOpacity(v), 12.3, 0] as unknown as ExpressionSpecification
         : cellOpacity(v) },
-  }, firstSymbol);
-  // STAGING: the Season replay, on the same 250 m squares (hidden until the Season button is chosen).
-  if (SEASON) map.addLayer({
-    id: "season-fill", type: "fill", source: "cells", "source-layer": "cells",
-    filter: ["all", ["==", ["get", "closed"], 0], ["==", ["get", "g"], 1]],
-    layout: { visibility: "none" },
-    paint: { "fill-color": seasonColor(SEASON.days - 1), "fill-opacity": 0.85, "fill-antialias": false },
   }, firstSymbol);
   // Close up: the hills and valleys drawn again ON the 250 m colour, so the open spots between
   // the shade squares show the real ground (ridges, gullies) instead of one flat colour.
@@ -198,26 +170,18 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) 
 /** Switch between today's scores and the rain replay. */
 export function applyView(map: MlMap, v: View) {
   const replay = v.mode === "replay";
-  const season = replay && v.layer === "season" && !!map.getLayer("season-fill");
-  if (map.getLayer("season-fill")) map.setLayoutProperty("season-fill", "visibility", season ? "visible" : "none");
-  if (season) map.setPaintProperty("season-fill", "fill-color", seasonColor(v.replayIndex));
-  map.setLayoutProperty("rain-fill", "visibility", replay && !season ? "visible" : "none");
+  map.setLayoutProperty("rain-fill", "visibility", replay ? "visible" : "none");
   map.setLayoutProperty("cells-fill", "visibility", replay ? "none" : "visible");
   const heat = !!map.getLayer("heat50");
   for (const id of ["shade-fill", "terrain-detail", "heat50"]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", replay || (heat && id === "terrain-detail") ? "none" : "visible");
   }
-  if (replay && !season) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+  if (replay) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
 }
 
 /** Fast path for the rain replay: only the colour changes. */
 export function setReplayFrame(map: MlMap, v: View) {
-  const season = v.layer === "season" && !!map.getLayer("season-fill");
-  // switching between Season (250 m squares) and the weather squares changes which layer shows
-  const shown = !!map.getLayer("season-fill") && map.getLayoutProperty("season-fill", "visibility") === "visible";
-  if (season !== shown) { applyView(map, v); return; }
-  if (season) map.setPaintProperty("season-fill", "fill-color", seasonColor(v.replayIndex));
-  else map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+  map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
 }
 
 export function setRainData(map: MlMap, rain: GeoJSON.FeatureCollection) {

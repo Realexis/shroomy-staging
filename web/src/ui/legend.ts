@@ -1,14 +1,13 @@
 // The small colour key that always sits on the map: today's growing conditions (with the
 // closed nature reserves), the 50 m shade close up, or one day of the replay (rain, temperature or soil wetness).
 import { T } from "../i18n";
-import { RAIN1_STOPS, SCORE_STOPS, SEASON_STOPS, SHADE_STOPS, SHADE_ZOOM, SOIL_STOPS, TEMP_STOPS, type View } from "../map/layers";
+import { RAIN1_STOPS, SCORE_STOPS, SHADE_STOPS, SHADE_ZOOM, SOIL_STOPS, TEMP_STOPS, type View } from "../map/layers";
 
 const L = T.legend;
 const REPLAY_KEY = {
   rain: { ...L.rain, stops: RAIN1_STOPS.slice(1) },
   temp: { ...L.temp, stops: TEMP_STOPS },
   soil: { ...L.soil, stops: SOIL_STOPS },
-  season: { ...L.season, stops: SEASON_STOPS },
 };
 
 function gradient(stops: [number, string][]) {

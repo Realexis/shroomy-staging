@@ -9,7 +9,7 @@ import "./styles/app.css";
 import * as maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import { fileUrl, pmtiles } from "./map/files";
-import { addOverlays, applyView, setRainData, setReplayFrame, setSeasonInfo, setSelection } from "./map/layers";
+import { addOverlays, applyView, setRainData, setReplayFrame, setSelection } from "./map/layers";
 import { baseStyle } from "./map/style";
 import { Panel } from "./ui/controls";
 import { loadCellDetail, words, type CellsIndex, type Meta } from "./ui/card";
@@ -74,7 +74,6 @@ async function main() {
   ]);
   // Only when it was made from this very weather update and the shade squares are there for taps.
   const heat = heatFile && hasShade && heatFile.weather_run === meta.weather_run ? heatFile : null;
-  setSeasonInfo(meta.season_replay);                   // STAGING: the Season replay button
   meta.cells = cellsIndex;                             // STAGING: the card reads the new score parts by name
   if (heat) meta.heat50 = heat;
 
@@ -213,7 +212,7 @@ async function main() {
         }
         return n.every((c) => c > 0) ? sum.map((x, k) => x / n[k]) : null;
       };
-      return { rain: mean("d") ?? new Array(30).fill(0), temp: mean("t"), soil: mean("m"), season: meta.season_replay?.island ?? null };
+      return { rain: mean("d") ?? new Array(30).fill(0), temp: mean("t"), soil: mean("m") };
     },
     onCardClosed: () => { picked = null; applySelection(); },
     openSpecies,

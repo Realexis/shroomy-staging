@@ -14,8 +14,6 @@ const LAYERS: { id: ReplayLayer; label: string; icon: string; color: string; fro
   { id: "rain", icon: "🌧", color: "#4f97d1", fromZero: true, ...P.layers.rain },
   { id: "temp", icon: "🌡", color: "#e08a3c", fromZero: false, ...P.layers.temp },
   { id: "soil", icon: "💧", color: "#58a593", fromZero: false, ...P.layers.soil },
-  // STAGING: the WHEN part per forest square, 1 September .. today (meta.season_replay)
-  { id: "season", icon: "🍂", color: "#d9a43a", fromZero: true, ...P.layers.season },
 ];
 
 export interface PanelHooks {
@@ -37,14 +35,6 @@ export class Panel {
   private card: CardInput | null = null;
   private data: ReplayData | null = null;
   private get rain(): number[] | null { return this.data?.[this.layer] ?? null; }
-  /** Days on the timeline: 30 for the weather, 1 Sep .. today for Season. */
-  private get n(): number { return this.layer === "season" && this.meta.season_replay ? this.meta.season_replay.days : REPLAY_DAYS; }
-  /** The date of timeline day i for a layer. */
-  private dateAt(i: number, l: ReplayLayer = this.layer): string {
-    if (l !== "season" || !this.meta.season_replay) return this.meta.rain_days[i];
-    const d = new Date(`${this.meta.season_replay.start}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
-    return d.toISOString().slice(0, 10);
-  }
   private rainFailed = false;
 
   constructor(private el: HTMLElement, private meta: Meta, readonly day: number, private hooks: PanelHooks) {
@@ -65,16 +55,9 @@ export class Panel {
       else if (t.closest("[data-layer]")) {                          // rain / temperature / soil: same day, keeps playing
         const id = t.closest<HTMLElement>("[data-layer]")!.dataset.layer as ReplayLayer;
         if (id === this.layer || !this.data?.[id]) return;
-        // keep the same date when it is on the new timeline, else go to its last day (today)
-        const date = this.dateAt(this.replayIndex);
         this.layer = id;
-        let k = this.n - 1;
-        for (let j = 0; j < this.n; j++) if (this.dateAt(j) === date) k = j;
-        this.replayIndex = k;
-        const wasPlaying = this.playing;
-        this.stop();
-        this.render();                                                // the timeline has another number of days
-        if (wasPlaying) this.play();
+        this.drawLayer();
+        this.updateReplay();
         this.hooks.onFrame(this);
       }
     });
@@ -101,7 +84,7 @@ export class Panel {
       if (!this.scrubbing) return;
       this.scrubbing = false;
       this.el.querySelector("#scrub")?.classList.remove("drag");
-      if (this.resume && this.mode === "replay" && this.replayIndex < this.n - 1) this.play();
+      if (this.resume && this.mode === "replay" && this.replayIndex < REPLAY_DAYS - 1) this.play();
       this.resume = false;
     };
     this.el.addEventListener("pointerup", release);
@@ -109,7 +92,7 @@ export class Panel {
     this.el.addEventListener("keydown", (e) => {
       if (!(e.target as Element).closest("#scrub")) return;
       const step: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7,
-        Home: -this.n, End: this.n };
+        Home: -REPLAY_DAYS, End: REPLAY_DAYS };
       if (!(e.key in step)) return;
       e.preventDefault();
       this.stop();
@@ -141,7 +124,7 @@ export class Panel {
     if (m === "replay") {
       this.card = null;
       this.hooks.onCardClosed();
-      this.replayIndex = this.n - 1;                                  // opens still, on today; Play starts from the first day
+      this.replayIndex = REPLAY_DAYS - 1;                             // opens still, on today; Play starts from 30 days ago
       this.render();                                                  // shows "Loading the rain…"
       if (!this.data) {
         try { this.data = await this.hooks.loadRain(); this.rainFailed = false; }
@@ -149,7 +132,6 @@ export class Panel {
         if (this.mode !== "replay") return;
       }
       if (!this.rain) this.layer = "rain";
-      this.replayIndex = this.n - 1;
       this.render();
       this.hooks.onMode(this);
       return;
@@ -160,19 +142,19 @@ export class Panel {
 
   // ------------------------------------------------------------ rain replay
   private play() {
-    if (this.replayIndex >= this.n - 1) this.replayIndex = 0;
+    if (this.replayIndex >= REPLAY_DAYS - 1) this.replayIndex = 0;
     this.playing = true;
     this.timer = window.setInterval(() => {
-      if (this.replayIndex >= this.n - 1) { this.stop(); return; }
+      if (this.replayIndex >= REPLAY_DAYS - 1) { this.stop(); return; }
       this.replayIndex++; this.updateReplay(); this.hooks.onFrame(this);
-    }, this.layer === "season" ? 250 : 550);                       // Season has ~3x more days
+    }, 550);
     this.updateReplay();
     this.hooks.onFrame(this);
   }
 
   /** Show one day of the replay (does nothing if it is already showing). */
   private setIndex(i: number) {
-    i = Math.max(0, Math.min(this.n - 1, i));
+    i = Math.max(0, Math.min(REPLAY_DAYS - 1, i));
     if (i === this.replayIndex) return;
     this.replayIndex = i;
     this.updateReplay();
@@ -182,7 +164,7 @@ export class Panel {
   /** The day under the pointer, read off the bars. */
   private seek(clientX: number, scrub: HTMLElement) {
     const r = (scrub.querySelector(".tl") ?? scrub).getBoundingClientRect();
-    if (r.width > 0) this.setIndex(Math.floor(((clientX - r.left) / r.width) * this.n));
+    if (r.width > 0) this.setIndex(Math.floor(((clientX - r.left) / r.width) * REPLAY_DAYS));
   }
 
   private stop() {
@@ -193,14 +175,14 @@ export class Panel {
 
   private updateReplay() {
     const i = this.replayIndex;
-    const d = this.dateAt(i);
+    const d = this.meta.rain_days[i];
     const btn = this.el.querySelector<HTMLButtonElement>("#play");
     if (btn) {
       btn.textContent = this.playing ? P.pause : P.play;
       btn.setAttribute("aria-label", this.playing ? P.pauseLabel : P.playLabel);
     }
     const date = this.el.querySelector("#replay-date");
-    const ago = this.n - 1 - i;
+    const ago = REPLAY_DAYS - 1 - i;
     if (date && this.rain) date.innerHTML = `<b>${fmtDay(d, { weekday: "short", day: "numeric", month: "short" })}</b>
       ${ago === 0 ? P.today : P.daysAgo(ago)}
       <span class="muted replay-avg">${P.islandAvg(LAYERS.find((l) => l.id === this.layer)!.avg(this.rain[i]))}</span>`;
@@ -208,7 +190,7 @@ export class Panel {
     if (sc) {
       sc.setAttribute("aria-valuenow", String(i));
       sc.setAttribute("aria-valuetext", fmtDay(d, { day: "numeric", month: "long" }));
-      sc.style.setProperty("--at", `${((i + 0.5) / this.n) * 100}%`);
+      sc.style.setProperty("--at", `${((i + 0.5) / REPLAY_DAYS) * 100}%`);
     }
     this.el.querySelectorAll<HTMLElement>(".tl i").forEach((b, k) => b.classList.toggle("now", k === i));
   }
@@ -219,7 +201,7 @@ export class Panel {
     if (!days) return;
     const L = LAYERS.find((l) => l.id === this.layer)!;
     this.el.querySelectorAll<HTMLElement>("[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layer === this.layer)));
-    const d = days.slice(0, this.n);
+    const d = days.slice(0, REPLAY_DAYS);
     // rain is counted from zero; temperature and soil show their ups and downs within the 30 days
     const lo = L.fromZero ? 0 : Math.min(...d), hi = L.fromZero ? Math.max(1, ...d) : Math.max(...d);
     const span = hi - lo || 1;
@@ -235,25 +217,22 @@ export class Panel {
     if (this.rainFailed) return `${back}<p>${P.replayFailed}</p>`;
     if (!this.data || !this.rain) return `${back}<p class="muted">${P.replayLoading}</p>`;
     const tabs = LAYERS.filter((l) => this.data![l.id]);
-    const season = this.layer === "season" && this.meta.season_replay;
-    const n = this.n;
-    const startLabel = season ? fmtDay(this.dateAt(0), { day: "numeric", month: "short" }) : P.endAgo(n - 1);
     const seg = tabs.length < 2 ? "" : `<div class="seg" role="group" aria-label="${P.segLabel}">${tabs.map((l) =>
       `<button type="button" data-layer="${l.id}" data-tip="${l.tip}"><span aria-hidden="true">${l.icon}</span> ${l.label}</button>`).join("")}</div>`;
     return `${back}
       <div class="replay" id="replay">
-        <h2 class="panel-h">${season ? P.seasonTitle : P.replayTitle}</h2>
+        <h2 class="panel-h">${P.replayTitle}</h2>
         ${seg}
         <div class="replay-row"><button id="play" class="primary-btn" type="button"></button>
           <span id="replay-date" aria-live="polite"></span></div>
         <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="${P.scrubLabel}"
-          aria-valuemin="0" aria-valuemax="${n - 1}" aria-orientation="horizontal"
+          aria-valuemin="0" aria-valuemax="${REPLAY_DAYS - 1}" aria-orientation="horizontal"
           data-tip="${P.scrubTip}">
-          <div class="tl${n > 40 ? " many" : ""}" aria-hidden="true">${"<i></i>".repeat(n)}</div>
+          <div class="tl" aria-hidden="true">${"<i></i>".repeat(REPLAY_DAYS)}</div>
           <div class="scrub-track" aria-hidden="true"><span class="scrub-fill"></span><span class="scrub-knob"></span></div>
-          <div class="scrub-ends" aria-hidden="true"><span>${startLabel}</span><span>${P.drag}</span><span>${P.endToday}</span></div>
+          <div class="scrub-ends" aria-hidden="true"><span>${P.endAgo(REPLAY_DAYS - 1)}</span><span>${P.drag}</span><span>${P.endToday}</span></div>
         </div>
-        <p class="muted small">${season ? P.seasonNote : P.replayNote}</p>
+        <p class="muted small">${P.replayNote}</p>
       </div>`;
   }
 

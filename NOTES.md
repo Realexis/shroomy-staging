@@ -31,10 +31,14 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - **Finer rain: nothing usable yet.** CHIRPS v3 (~5 km, CC BY) arrives days late and its days are split from 5-day totals;
   finer Open-Meteo models don't clearly cover Cyprus; Dept. of Meteorology station feed (~58 stations, XML) has no reuse
   licence → would need DoM's OK. Kept the current rain.
-- **Season replay button: built** (below).
+- **Season replay button: built, then removed** (below).
 
-## 2026-11-29: Season replay button
-- 4th button in the weather replay: **Season** = the WHEN part per 250 m forest square, 1 September → today.
-- Each square carries one number `fr` (its first-rain day from 1 Sep) in `cells.pmtiles`; the map works WHEN out per day
-  from it + `meta.season_replay` (season table, window 7/14/75/105 days, island average per day for the bars).
-- Rain, Temperature and Soil unchanged (30 days). Switching keeps the date when it is on both timelines.
+## 2026-11-29: Season replay: built, then removed. Maybe later.
+- A 4th replay button ("Season": the WHEN part per forest square, 1 Sep → today) was built and published, then removed
+  the same day at Real's request: it was an extra idea, not part of the plan.
+- Replay is back to Rain, Temperature, Soil, last 30 days (code identical to live's). Season code, text (EN + GR),
+  data (`fr` in cells, `season_replay` in meta) and the mock-up script are gone. To rebuild later: commit `e3d240b`.
+
+## Rule (Real, 29 Nov 2026)
+- **Staging only gets changes that come from the tournaments or that Real asks for directly.** No extra ideas built
+  without being asked; suggest them in words only.

@@ -396,6 +396,3 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 .why-head { margin-top: 4px; font-size: var(--fs-1, 0.9rem); }
 .why-head:first-child { margin-top: 0; }
 .clock.troodos { margin-top: 10px !important; }
-/* STAGING: the Season replay has ~90 days on its timeline: thinner bars, no gaps. */
-.tl.many { gap: 0; }
-.tl.many i { border-radius: 0; }
