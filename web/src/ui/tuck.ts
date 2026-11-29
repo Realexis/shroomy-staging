@@ -9,14 +9,17 @@
 // - A handle (and a drag or flick on the tucked panel) brings it back up. Opened on purpose, it stays up while
 //   you keep zooming, until you close it or go back to the first view.
 // - Only transforms move (60 fps, no layout). "Reduce motion": a short fade instead of the slide.
-// - Only the start view tucks. A square's card and the replay always show in full.
+// - A square's card (250 m or 50 m) tucks the same way (Real, 29 Nov 2026): it opens in full; zooming in or out from
+//   there pushes it down until only its top (the "250 m forest square" bar and the rating) shows. Back at the zoom it
+//   opened at, it comes back up. A new tapped square opens in full again. The replay never tucks.
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { T } from "../i18n";
 
 /** Zoom levels above the first view where the panel starts to move / is fully tucked. */
 const FOLLOW_FROM = 0.15, FOLLOW_TO = 1.4;
-/** A gesture that ends within this many zoom levels of the first view counts as "back at the first view". */
-const FIRST_VIEW_ZONE = 0.5;
+/** A gesture that ends within this many zoom levels of the first view (or of the zoom a card opened at) counts as
+ *  "back home": the panel comes up. */
+const HOME_ZONE = 0.5;
 const FLICK = 0.35;                                  // px per ms: a flick finishes the move
 const DRAG_START = 7;                                // px of movement before a press becomes a drag
 
@@ -61,19 +64,23 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   let pinned: "open" | "closed" | null = null;      // the person opened / closed it on purpose
   let zooming = false;
   let away = false;                  // zoomed away from the first view since the panel last came back up
-  let overflows = false;             // the start view is taller than the panel (then it scrolls when open)
+  let overflows = false;             // the content is taller than the panel (then it scrolls when open)
+  let view = "";                     // "start" | "card" | "replay": a new view starts afresh
+  let cardZoom: number | null = null;  // the zoom a card opened at
   let dragging = false;
   let raf = 0, last = 0;
   let dist = 0, distDirty = true;   // how far the panel moves when fully tucked (px)
 
   const startView = () => sheet.dataset.view === "start";
-  const active = () => opt.enabled() && startView();
+  const cardView = () => sheet.dataset.view === "card";
+  const active = () => opt.enabled() && (startView() || cardView());
 
   /** How far to move so only the top row stays in view. Read only when something changed (no layout per frame). */
   const distance = () => {
     if (!distDirty) return dist;
     distDirty = false;
-    const btns = sheet.querySelector<HTMLElement>(".start-btns");
+    // What stays in view: the start view's buttons, or a card's top bar and rating.
+    const btns = sheet.querySelector<HTMLElement>(cardView() ? "#rating, .rating-none" : ".start-btns");
     if (!btns) return (dist = 0);
     const btnsBottom = btns.offsetTop + btns.offsetHeight;
     // Phones: the panel sits at the bottom, so it moves down by everything under the top row (the bottom padding,
@@ -85,17 +92,15 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
     return (dist = Math.max(0, Math.round(dist)));
   };
 
+  /** Zoom levels away from "home": in from the first view (start view), or in or out from where a card opened. */
+  const off = () => {
+    const h = cardView() ? cardZoom : opt.firstZoom();
+    if (h === null) return 0;
+    return cardView() ? Math.abs(map.getZoom() - h) : map.getZoom() - h;
+  };
   /** 0..1: how far the zoom alone pushes the panel down. */
-  const zoomShare = () => {
-    const z0 = opt.firstZoom();
-    if (z0 === null) return 0;
-    const t = (map.getZoom() - z0 - FOLLOW_FROM) / (FOLLOW_TO - FOLLOW_FROM);
-    return Math.max(0, Math.min(1, t));
-  };
-  const nearFirstView = () => {
-    const z0 = opt.firstZoom();
-    return z0 === null || map.getZoom() <= z0 + FIRST_VIEW_ZONE;
-  };
+  const zoomShare = () => Math.max(0, Math.min(1, (off() - FOLLOW_FROM) / (FOLLOW_TO - FOLLOW_FROM)));
+  const nearHome = () => off() <= HOME_ZONE;
 
   /** Where the panel should be right now (0..1). */
   const target = () => {
@@ -103,7 +108,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
     if (pinned === "open") return 0;
     if (pinned === "closed") return 1;
     if (zooming) return zoomShare();
-    return nearFirstView() ? 0 : 1;
+    return nearHome() ? 0 : 1;
   };
 
   // ------------------------------------------------------------ drawing (transform only)
@@ -115,7 +120,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
     handle.style.transform = `translate3d(-50%, ${y}px, 0)`;
     const d = distance();
     const tucked = d > 0 && x > d * 0.5;
-    const show = active() && d > 0 && (x > 1 || !nearFirstView() || pinned !== null || dragging);
+    const show = active() && d > 0 && (x > 1 || !nearHome() || pinned !== null || dragging);
     handle.classList.toggle("on", show);
     handle.classList.toggle("up", !tucked);           // chevron points down when the panel is up
     handle.setAttribute("aria-expanded", String(!tucked));
@@ -123,7 +128,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
     handle.tabIndex = show ? 0 : -1;
     sheet.classList.toggle("tucked", tucked);
     // A tucked panel is moved by the finger, not scrolled. Open, it scrolls as before.
-    sheet.classList.toggle("drag-only", active() && d > 0 && (x > 1 || (!overflows && !nearFirstView())));
+    sheet.classList.toggle("drag-only", active() && d > 0 && (x > 1 || (!overflows && !nearHome())));
   };
 
   // ------------------------------------------------------------ the spring
@@ -152,6 +157,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   const update = (s: Spring) => {
     goal = target();
     spring = s;
+    if (goal > 0 && sheet.scrollTop > 0) sheet.scrollTo({ top: 0, behavior: still.matches ? "auto" : "smooth" });
     if (!still.matches) { run(); return; }
     if (zooming) return;                                   // reduce motion: no following the hand
     const to = goal * distance();
@@ -168,7 +174,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
 
   // ------------------------------------------------------------ the map
   map.on("zoom", () => {
-    if (!nearFirstView()) away = true;
+    if (!nearHome()) away = true;
     if (!active() || dragging) return;
     zooming = true;
     update(FOLLOW);
@@ -176,22 +182,25 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   map.on("moveend", () => {
     if (dragging) return;
     zooming = false;
-    if (away && nearFirstView()) { pinned = null; away = false; }   // back at the first view: start afresh
+    if (away && nearHome()) { pinned = null; away = false; }   // back at the first view: start afresh
     update(SETTLE);
   });
 
   // ------------------------------------------------------------ the panel's own changes
+  const fresh = () => { pinned = null; away = false; if (cardView()) cardZoom = map.getZoom(); };
   const changed = () => {
     distDirty = true;
     overflows = sheet.scrollHeight > sheet.clientHeight + 1;
-    if (!startView()) pinned = null;
+    const now = sheet.dataset.view ?? "";
+    if (now !== view) { view = now; fresh(); }
     if (dragging) return;
     const g = target();
     // At rest and the same target (new text, a font that arrived): stay exactly there, no glide.
     if (!raf && !fade.on && g === goal) { x = g * distance(); v = 0; paint(); return; }
-    if (g > 0) sheet.scrollTo({ top: 0 });
     update(SETTLE);
   };
+  // A newly tapped square (controls.ts): its card opens in full, from the zoom it was tapped at.
+  sheet.addEventListener("cardopen", () => { view = "card"; fresh(); });
   new MutationObserver(changed).observe(sheet, { attributes: true, attributeFilter: ["data-view"], childList: true });
   new ResizeObserver(changed).observe(sheet);
   new ResizeObserver(() => { distDirty = true; if (!dragging) changed(); }).observe(stage);
@@ -200,7 +209,7 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   // ------------------------------------------------------------ drag and flick (finger or mouse)
   let press: { id: number; y0: number; x0: number; at: number; samples: [number, number][]; moved: boolean } | null = null;
   let swallowClick = false;
-  const canDrag = () => active() && distance() > 0 && (x > 1 || !nearFirstView());
+  const canDrag = () => active() && distance() > 0 && (x > 1 || !nearHome());
 
   const down = (e: PointerEvent, fromHandle: boolean) => {
     if (press || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -263,12 +272,16 @@ export function mountTuck(map: MapLibreMap, sheet: HTMLElement, stage: HTMLEleme
   window.addEventListener("pointercancel", cancel);
   // A drag that started on a button must not also press it.
   sheet.addEventListener("click", (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
-  // Tapping a tucked panel's empty space (the date row) also brings it up.
+  // Tapping a tucked panel's empty space (the date row, the card's top bar) or a tucked card's rating brings it up.
   sheet.addEventListener("click", (e) => {
-    if (!sheet.classList.contains("tucked") || (e.target as Element).closest("button, a, [role=slider]")) return;
+    if (!sheet.classList.contains("tucked")) return;
+    const t = e.target as Element;
+    const rating = !!t.closest("#rating");
+    if (!rating && t.closest("button, a, [role=slider]")) return;
+    if (rating) { e.stopPropagation(); e.preventDefault(); }       // not the score details: just bring the card up
     pinned = "open";
     update(SETTLE);
-  });
+  }, true);
   handle.addEventListener("click", (e) => {
     if (swallowClick) { swallowClick = false; return; }
     e.stopPropagation();

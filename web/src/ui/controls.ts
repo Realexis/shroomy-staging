@@ -121,6 +121,7 @@ export class Panel {
   showCard(c: Omit<CardInput, "open"> | null, sameSquare = false) {
     this.card = c ? { ...c, open: sameSquare ? !!this.card?.open : false } : null;
     this.render();
+    if (c && !sameSquare) this.el.dispatchEvent(new Event("cardopen"));   // UX: a new card opens in full (ui/tuck.ts)
     if (c && !sameSquare) this.el.scrollTo({ top: 0 });
   }
 
