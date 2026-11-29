@@ -72,3 +72,8 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   - Every daily build adds today's score (live's weather), so the frames fill with live's own weather from now on.
 - Web file `history.pmtiles` (~6.5 MB, loads only when Year is opened). Island average by frame: Dec 2025 30 →
   Jan 2026 57 → summer 16 → Nov 2026 45.
+
+## 2026-11-29: disk full → robot keeps going without the 50 m close-up
+- At 14:37 the robot's 50 m close-up step failed: "database or disk is full" (1.3 GB free on the Mac).
+- The robot now publishes without the 50 m close-up when that step fails (notification + log line). The site then
+  shows the plain 50 m shade squares close up. Everything else updates as normal. Needs more free disk to come back.
