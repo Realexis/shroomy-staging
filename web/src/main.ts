@@ -18,6 +18,7 @@ import { applyTheme, systemTheme } from "./ui/theme";
 import { hideMapTip as hideTip, mountTips, showAt } from "./ui/tips";
 import { renderLegend } from "./ui/legend";
 import { readPatch, type Heat50 } from "./map/heat50";
+import { mountTuck } from "./ui/tuck";
 import { mountSpecies } from "./ui/species";
 import { FullMap, readUrlView, trackMapReady } from "./ui/fullmap";
 import { countAction, countPage, mountCounter } from "./count";
@@ -266,6 +267,10 @@ async function main() {
   // Keep map buttons above the bottom panel on phones.
   new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", `${sheet.offsetHeight + 8}px`))
     .observe(sheet);
+  // UX (Real, 29 Nov 2026): zooming in tucks the panel away, step by step with the zoom (ui/tuck.ts).
+  mountTuck(map, sheet, sheet.parentElement!, { firstZoom: () => startView?.zoom ?? null, enabled: () => !fullMap.on });
+  // Dev server only (never in a build): the map for the recording script (data/ux/record.mjs).
+  if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
 
   // As soon as the map style is read (not after the whole base map has arrived), so the forest
   // colours load together with the base map and show on first open.

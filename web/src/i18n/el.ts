@@ -70,6 +70,8 @@ export const el: Strings = {
     creditLine: "© OpenStreetMap · Πηγές",
     islandLabel: "Πίσω σε όλο το νησί",
     islandTip: "Πίσω σε όλο το νησί: σμίκρυνση στην αρχική εικόνα.",
+    panelOpen: "Δείτε όλο το πλαίσιο",
+    panelSmaller: "Μικρότερο πλαίσιο",
     creditTip: "Δεδομένα χάρτη © OpenStreetMap contributors (ODbL). Πατήστε για όλες τις πηγές και τις άδειες.",
     // The reserves' names stay as in the data file (Latin letters): no official Greek list of
     // these seven names was found in the sources (docs/GLOSSARY-el.md).

@@ -89,6 +89,11 @@ export default defineConfig(({ mode }) => {
   // A new id for every build. Map files carry it in their address, so a phone that has pieces of an
   // older upload never mixes them with the new one (that left the map empty until you zoomed).
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
+  // UX copy, Mac only (VITE_DATA_PROXY=1): the dev server borrows staging's published data and map tiles
+  // (realexis.github.io/shroomy-staging), so the site runs on this Mac (and a phone on the same Wi-Fi) without
+  // the big files here. Their published names end in .zip (see src/map/files.ts).
+  server: env.VITE_DATA_PROXY === "1" ? { proxy: { "^/(data|tiles)/": { target: "https://realexis.github.io",
+    changeOrigin: true, rewrite: (p: string) => "/shroomy-staging" + p.replace(/\.(pmtiles|bin)(?=\?|$)/, ".$1.zip") } } } : undefined,
   plugins: [privateData(), pageLanguage(env.VITE_LANG ?? "en", env.VITE_NOINDEX === "1", env.VITE_SITE_URL ?? "", env.VITE_STAGING === "1")],
   build: {
     rollupOptions: {

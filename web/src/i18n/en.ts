@@ -75,6 +75,8 @@ export const en = {
     creditLine: "© OpenStreetMap · Credits",
     islandLabel: "Back to the whole island",
     islandTip: "Back to the whole island: zooms out to the start view.",
+    panelOpen: "Show the whole panel",
+    panelSmaller: "Make the panel smaller",
     creditTip: "Map data © OpenStreetMap contributors (ODbL). Tap for every source and licence.",
     /** Nature reserve names on the map, keyed by the name in reserves.geojson. English: as in the file. */
     reserveNames: {} as Record<string, string>,

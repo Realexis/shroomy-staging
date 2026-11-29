@@ -1,6 +1,7 @@
-// The card for one tapped 250 m forest square, in Real's order (LITE-BRIEF.md):
-// 1 rating word (tap: the score breakdown), 2 mushrooms in season here, 3 place facts,
-// 4 Google Maps link, 5 the mushroom clock. Today only. Growing conditions only.
+// The card for one tapped 250 m forest square (and the same for a 50 m patch close up), in Real's order
+// (29 Nov 2026): 1 rating word (tap: the score breakdown), 2 "No rakes", 3 drive there + share location,
+// 4 place facts (trees, altitude, nearest track / road), 5 mushrooms in season here, 6 the mushroom clock.
+// Today only. Growing conditions only.
 import { SCORE_STOPS } from "../map/layers";
 import { served } from "../map/files";
 import { inSeasonHere, nameLines } from "./species";
@@ -232,9 +233,10 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
   const what = c.closeUp && meta.heat50 ? C.whatPatch : C.whatSquare;
   return `<div class="card-bar"><span class="muted small">${what}</span>
       <button type="button" class="card-x" data-card-close aria-label="${C.closeCard}" data-tip="${C.closeCardTip}">✕</button></div>
-    ${rating}${season}${facts}${maps}${clock}
-    ${c.failed ? `<p class="muted small">${C.failed}</p>` : ""}
-    <p class="no-rakes" data-tip="${RAKES_TIP}">${C.noRakes}</p>`;
+    ${rating}
+    <p class="no-rakes" data-tip="${RAKES_TIP}">${C.noRakes}</p>
+    ${maps}${facts}${season}${clock}
+    ${c.failed ? `<p class="muted small">${C.failed}</p>` : ""}`;
 }
 
 // ---------------------------------------------------------------- "Share location" (as in V5)
