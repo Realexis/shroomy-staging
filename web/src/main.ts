@@ -132,7 +132,8 @@ async function main() {
       }
     }, 800);
   });
-  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+  // STAGING (Real, 29 Nov 2026): the "show where I am" button at the bottom (above the panel on phones), not the top.
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
   const geo = document.querySelector<HTMLButtonElement>(".maplibregl-ctrl-geolocate");
   if (geo) { geo.removeAttribute("title"); geo.dataset.tip = T.main.geoTip; }
 
