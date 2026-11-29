@@ -1,7 +1,7 @@
 // The small colour key that always sits on the map: today's growing conditions (with the
 // closed nature reserves), the 50 m map close up, or one day of the replay (rain, temperature or soil wetness).
 import { T } from "../i18n";
-import { treeHex, treeStops, RAIN1_STOPS, SCORE_STOPS, SHADE_ZOOM, SOIL_STOPS, TEMP_STOPS, type View } from "../map/layers";
+import { RAIN1_STOPS, SCORE_STOPS, SHADE_ZOOM, SOIL_STOPS, TEMP_STOPS, type View } from "../map/layers";
 
 const L = T.legend;
 const REPLAY_KEY = {
@@ -17,20 +17,6 @@ function gradient(stops: [number, string][]) {
 }
 
 export function renderLegend(el: HTMLElement, v: View, zoom: number, hasHeat = false) {
-  if (v.mode === "trees" && v.tree) {                                   // STAGING: the Tree map
-    const t = L.trees, g = v.tree.group;
-    const name = { p: t.pine, o: t.oak, x: t.other } as Record<string, string>;
-    const html = g === "mix"
-      ? `<div class="ml-title">${t.title}</div><div class="ml-scale tree-key">${(["p", "o", "x"] as const).map((k) =>
-          `<span><i class="tree-dot" style="background:${treeHex(k)}" aria-hidden="true"></i> ${name[k]}</span>`).join("")}</div>`
-      : `<div class="ml-title">${t.single(name[g])}</div>
-         <div class="ml-bar" style="background:linear-gradient(90deg,${treeStops(g).map(([v, c]) => `${c} ${v}%`).join(",")})" aria-hidden="true"></div>
-         <div class="ml-scale"><span>${t.none}</span><span aria-hidden="true">→</span><span>${t.all}</span></div>`;
-    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-    el.dataset.tip = t.tip;
-    el.setAttribute("aria-label", t.title);
-    return;
-  }
   const replay = v.mode === "replay";
   const fine = !replay && hasHeat && zoom >= SHADE_ZOOM;      // Lab: the 50 m heat map is showing
   const k = replay ? REPLAY_KEY[v.layer]

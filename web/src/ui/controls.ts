@@ -1,7 +1,7 @@
 // The bottom panel (phones) / side panel (computers). It shows one of three things:
 // the start bar (today's date, how to use, rain replay), the card of a tapped square,
 // or the rain replay.
-import { treeHex, type Mode, type ReplayLayer, type TreeGroup, type TreeView, type View } from "../map/layers";
+import type { Mode, ReplayLayer, View } from "../map/layers";
 import { cardHTML, fmtDay, RAKES_TIP, type CardInput, type Meta } from "./card";
 import { T } from "../i18n";
 
@@ -23,7 +23,6 @@ export interface PanelHooks {
   onFrame: (p: Panel) => void;             // a new replay day, or another replay layer
   loadRain: () => Promise<ReplayData>;     // island averages per day (loads the replay file once)
   onCardClosed: () => void;
-  onTrees: (p: Panel) => void;             // STAGING: the tree map's settings changed
   openSpecies: (code?: string) => void;    // the mushroom cards (lookalikes first)
 }
 
@@ -42,9 +41,6 @@ export class Panel {
   private get n(): number { return this.layer === "year" && this.meta.history ? this.meta.history.dates.length : REPLAY_DAYS; }
   private dateAt(i: number): string { return this.layer === "year" && this.meta.history ? this.meta.history.dates[i] : this.meta.rain_days[i]; }
   private rainFailed = false;
-  /** STAGING: the Tree map's settings, and the square tapped in it (null = none yet). */
-  tree: TreeView = { group: "mix", minCover: 10, opacity: 0.85, forestOnly: false };
-  private treeInfo: Record<string, number> | null = null;
 
   constructor(private el: HTMLElement, private meta: Meta, readonly day: number, private hooks: PanelHooks) {
     document.addEventListener("keydown", (e) => {
@@ -59,12 +55,6 @@ export class Panel {
       else if (t.closest("[data-card-close]")) this.closeCard();
       else if (t.closest("#rating") && this.card) { this.card.open = !this.card.open; this.render(); }
       else if (t.closest("#replay-btn")) this.setMode("replay");
-      else if (t.closest("#trees-btn")) this.setMode("trees");
-      else if (t.closest("[data-tgroup]")) {                          // Tree map: all groups / one group alone
-        this.tree = { ...this.tree, group: t.closest<HTMLElement>("[data-tgroup]")!.dataset.tgroup as TreeGroup };
-        this.render();
-        this.hooks.onTrees(this);
-      }
       else if (t.closest("#replay-back")) this.setMode("conditions");
       else if (t.closest("#play")) { if (this.playing) this.stop(); else this.play(); }
       else if (t.closest("[data-layer]")) {                          // rain / temperature / soil: same day, keeps playing
@@ -109,17 +99,6 @@ export class Panel {
       if (this.resume && this.mode === "replay" && this.replayIndex < this.n - 1) this.play();
       this.resume = false;
     };
-    // Tree map sliders and switch: update the map at once, keep the panel as it is (the slider keeps its focus)
-    this.el.addEventListener("input", (e) => {
-      const t = e.target as HTMLInputElement;
-      if (t.id === "t-cover") this.tree = { ...this.tree, minCover: Number(t.value) };
-      else if (t.id === "t-op") this.tree = { ...this.tree, opacity: Number(t.value) / 100 };
-      else if (t.id === "t-forest") this.tree = { ...this.tree, forestOnly: t.checked };
-      else return;
-      const out = this.el.querySelector(`output[for="${t.id}"]`);
-      if (out) out.textContent = t.id === "t-cover" ? P.trees.coverVal(Number(t.value)) : t.id === "t-op" ? `${t.value}%` : "";
-      this.hooks.onTrees(this);
-    });
     this.el.addEventListener("pointerup", release);
     this.el.addEventListener("pointercancel", release);
     this.el.addEventListener("keydown", (e) => {
@@ -134,14 +113,8 @@ export class Panel {
     this.render();
   }
 
-  get view(): View { return { day: this.day, mode: this.mode, replayIndex: this.replayIndex, layer: this.layer, tree: this.tree }; }
+  get view(): View { return { day: this.day, mode: this.mode, replayIndex: this.replayIndex, layer: this.layer }; }
 
-  /** STAGING: a square tapped on the tree map (its tree cover and shares), or null. */
-  showTrees(props: Record<string, number> | null) {
-    this.treeInfo = props;
-    const box = this.el.querySelector("#tree-info");
-    if (box) box.innerHTML = this.treeInfoHTML(); else this.render();
-  }
   get cardOpen() { return !!this.card; }
 
   /** Show (or update) the card of a tapped square. Keeps the breakdown open/closed as it was. */
@@ -161,14 +134,6 @@ export class Panel {
   private async setMode(m: Mode) {
     this.stop();
     this.mode = m;
-    if (m === "trees") {
-      this.card = null;
-      this.hooks.onCardClosed();
-      this.treeInfo = null;
-      this.render();
-      this.hooks.onMode(this);
-      return;
-    }
     if (m === "replay") {
       this.card = null;
       this.hooks.onCardClosed();
@@ -298,45 +263,7 @@ export class Panel {
     return `<p class="clock troodos" data-tip="${P.troodosTip(fr.mm)}"><span aria-hidden="true">⏱</span> ${text}</p>`;
   }
 
-  // ------------------------------------------------------------ STAGING: the Tree map
-  private treeInfoHTML(): string {
-    const t = this.treeInfo, T2 = P.trees;
-    if (!t) return `<p class="muted small">${T2.tapHint}</p>`;
-    const seg = (k: "p" | "o" | "x") => `<i style="width:${Number(t[k])}%;background:${treeHex(k)}"></i>`;
-    return `<div class="tree-bar" role="img" aria-label="${T2.infoAria(t.p, t.o, t.x)}">${seg("p")}${seg("o")}${seg("x")}</div>
-      <p class="small"><b>${T2.cover(t.c)}</b> · ${T2.shares(t.p, t.o, t.x)}</p>
-      ${Number(t.f) === 1 ? "" : `<p class="muted small">${T2.notForest}</p>`}`;
-  }
-
-  private treesHTML(): string {
-    const T2 = P.trees, tr = this.tree;
-    const back = `<button type="button" class="back-btn" id="replay-back" data-tip="${P.backTip}"><span class="back-arrow" aria-hidden="true">←</span> ${P.back}</button>`;
-    const groups: [TreeGroup, string, string][] = [["mix", T2.all, ""], ["p", T2.pine, treeHex("p")], ["o", T2.oak, treeHex("o")], ["x", T2.other, treeHex("x")]];
-    const seg = `<div class="seg tree-seg" role="group" aria-label="${T2.segLabel}">${groups.map(([g, label, col]) =>
-      `<button type="button" data-tgroup="${g}" aria-pressed="${tr.group === g}" data-tip="${T2.groupTip[g]}">${col
-        ? `<span class="tree-dot" style="background:${col}" aria-hidden="true"></span>` : `<span class="tree-dot mix" aria-hidden="true"></span>`}${label}</button>`).join("")}</div>`;
-    return `${back}
-      <div class="trees" id="trees">
-        <h2 class="panel-h">${T2.title}</h2>
-        <p class="small">${T2.intro}</p>
-        ${seg}
-        <label class="tree-ctl" for="t-cover"><span>${T2.coverLabel}</span>
-          <output for="t-cover">${T2.coverVal(tr.minCover)}</output></label>
-        <input type="range" id="t-cover" min="10" max="80" step="5" value="${tr.minCover}" data-tip="${T2.coverTip}" />
-        <label class="tree-ctl" for="t-op"><span>${T2.opLabel}</span><output for="t-op">${Math.round(tr.opacity * 100)}%</output></label>
-        <input type="range" id="t-op" min="20" max="100" step="5" value="${Math.round(tr.opacity * 100)}" data-tip="${T2.opTip}" />
-        <label class="tree-check" data-tip="${T2.forestTip}"><input type="checkbox" id="t-forest" ${tr.forestOnly ? "checked" : ""} /> ${T2.forestOnly}</label>
-        <div class="tree-info" id="tree-info" aria-live="polite">${this.treeInfoHTML()}</div>
-        <p class="muted small">${T2.note}</p>
-      </div>`;
-  }
-
   private render() {
-    if (this.mode === "trees") {
-      this.el.dataset.view = "replay";                                // same panel size and place as the replay
-      this.el.innerHTML = this.treesHTML();
-      return;
-    }
     this.el.dataset.view = this.mode === "replay" ? "replay" : this.card ? "card" : "start";
     if (this.mode === "replay") {
       this.el.innerHTML = this.replayHTML();
@@ -355,7 +282,6 @@ export class Panel {
       </div>
       <div class="start-btns">
         <button type="button" class="chip-btn" id="replay-btn" data-tip="${P.replayBtnTip}">🌧 ${P.replayBtn}</button>
-        ${this.meta.tree_map ? `<button type="button" class="chip-btn" id="trees-btn" data-tip="${P.trees.btnTip}">🌲 ${P.trees.btn}</button>` : ""}
         <button type="button" class="chip-btn" data-open-card="" data-tip="${P.cardsBtnTip}">🍄 ${P.cardsBtn}</button>
       </div>
       ${this.troodosLine()}

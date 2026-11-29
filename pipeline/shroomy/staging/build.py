@@ -32,7 +32,6 @@ from ..score import when as WN
 from ..score import where as WH
 from ..score.downscale import Interpolator
 from . import rain as RAIN
-from . import trees as TREES
 from . import forest as FOREST
 from . import history as HIST
 
@@ -263,8 +262,7 @@ def main():
     _write_geojson(gj, feats)
     write_pmtiles(gj, PUBLIC / "cells.pmtiles", "cells", 6, MAX_ZOOM)
     gj.unlink()
-    # STAGING: the Tree map view (our own tree map, 250 m)
-    tree_info = TREES.export(PUBLIC, g, rows[general], cols[general])
+    (PUBLIC / "trees.pmtiles").unlink(missing_ok=True)          # the Tree map view was removed (29 Nov 2026)
     # STAGING: the Year replay (last 12 months, every 2 weeks): keep today's score, write the frames
     HIST.add_today(rows[general], cols[general], today, score[general, 0])
     hist_info = HIST.export(PUBLIC, g, rows[general], cols[general], today)
@@ -291,7 +289,6 @@ def main():
     m["clock"] = {**meta["clock"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
     m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
     m["credits"] = public_credits(config.load("sources"))
-    m["tree_map"] = tree_info
     m["history"] = hist_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))
 

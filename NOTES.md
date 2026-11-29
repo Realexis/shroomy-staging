@@ -101,3 +101,9 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - 16:01 (Real): Full map button removed (?full=1 still works for screenshots); colour key titles 'Growing conditions' (no 'today' / 'that day'); smaller 'Reserve: closed' line.
 - 16:12 (Real): replay colour keys just 'Rain' / 'Temperature' / 'Soil wetness'; location button bottom-right (above the phone panel; CSS now wins over MapLibre's bottom: 0); 🍄 note shortened to 2 lines so the panel keeps its height.
 - 16:34 (Real): ⓘ credits box removed; one small '© OpenStreetMap · Credits' line (bottom left) links to the About credits, because the OSM licence (ODbL) needs a visible credit on the map. Location button now right above the panel.
+
+## 2026-11-29: Tree map view: built, then removed. Maybe later.
+- Real: "a nice idea for a later time". Removed the 🌲 Tree map button, its map layer, controls, colour key, text
+  (EN + GR), `pipeline/shroomy/staging/trees.py` and `data/trees.pmtiles`. To bring it back: tag `staging-with-tree-map`.
+- Kept: our tree map itself (`data/processed/trees_250m.tif`), which the forest squares and the score use.
+- Weather replay unchanged (🍄 year, Rain, Temperature, Soil).

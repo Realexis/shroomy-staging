@@ -26,8 +26,6 @@ export interface Meta {
   first_rain?: { mm: number; troodos: { date: string | null } };
   /** STAGING: the Year replay (history.py): 27 dates 2 weeks apart (last = today), island average score per date. */
   history?: { dates: string[]; island: (number | null)[]; step_days: number };
-  /** STAGING: the Tree map (build.py / trees.py); absent = no Tree map button. */
-  tree_map?: { squares: number; min_cover_pct: number; name: string };
   /** STAGING: the details file's index (set by main.ts), so the card can read inputs by name. */
   cells?: CellsIndex | null;
 }

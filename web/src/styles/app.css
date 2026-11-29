@@ -397,21 +397,6 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
 .why-head { margin-top: 4px; font-size: var(--fs-1, 0.9rem); }
 .why-head:first-child { margin-top: 0; }
 .clock.troodos { margin-top: 10px !important; }
-/* STAGING: the Tree map panel (controls.ts treesHTML). */
-.tree-seg button { display: inline-flex; align-items: center; gap: 5px; }
-.tree-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; border: 1px solid rgba(0,0,0,0.25); }
-.tree-dot.mix { background: conic-gradient(#1f7a4d 0 60%, #e3a21a 0 80%, #7e57c2 0); }
-.tree-ctl { display: flex; justify-content: space-between; margin: 10px 0 2px; font-size: 0.92rem; }
-.tree-ctl output { font-weight: 700; }
-.trees input[type="range"] { width: 100%; accent-color: var(--accent); }
-.tree-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 0.92rem; cursor: pointer; }
-.tree-info { margin: 10px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
-.tree-info p { margin: 6px 0 0; }
-.tree-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--line); }
-.tree-bar i { display: block; height: 100%; }
-.tree-key { gap: 10px; justify-content: flex-start; }
-.tree-key span { display: inline-flex; align-items: center; gap: 4px; }
-.tree-key .tree-dot { display: inline-block; }
 /* STAGING: the Year replay button is just a mushroom (Real), first in the row. */
 .seg button.icon-only { flex: 0 0 auto; padding: 6px 14px; font-size: 1.25rem; }
 /* STAGING (Real, 29 Nov 2026): the "Reserve: closed" line smaller, so the colour key covers less of the island. */
