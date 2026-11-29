@@ -1,0 +1,823 @@
+diff --git a/config/shade.yaml b/config/shade.yaml
+new file mode 100644
+index 0000000..ac82c94
+--- /dev/null
++++ b/config/shade.yaml
+@@ -0,0 +1,9 @@
++# SHADE LAYER (Real, 29 Nov 2026): shade on the forest floor in the weather replay. FOR SHOWING ONLY.
++# The score never reads this file (the tournaments showed shade does not help accuracy).
++# Maths: pipeline/shroomy/staging/shade.py
++step_min: 20             # sun position every 20 minutes, sunrise to sunset
++shadow_max_m: 8000       # [DRAFT] how far a ridge can cast its shadow
++sky_share: 0.15          # [DRAFT] share of sky light in a clear day's total on open flat ground
++crown_k: 0.5             # [DRAFT] Beer-Lambert light-blocking factor for tree crowns
++crown_lai: 3.0           # [DRAFT] leaf area of the crowns (m2 of leaves per m2 of crown)
++grid_m: 50               # shade squares, 50 m (from the 25 m Copernicus DEM, 2 x 2 average)
+diff --git a/pipeline/shroomy/staging/clouds.py b/pipeline/shroomy/staging/clouds.py
+new file mode 100644
+index 0000000..d550cb2
+--- /dev/null
++++ b/pipeline/shroomy/staging/clouds.py
+@@ -0,0 +1,70 @@
++"""SHADE LAYER: daytime cloud cover for the shade replay (Real's OK, 29 Nov 2026: ~300 calls once).
++
++Live's published weather files have no cloud cover, so this asks Open-Meteo (same model as the site: ECMWF IFS,
++hourly `cloud_cover`) at one point per 9 km block that has forest (140 points: the middle of that block's forest).
++The day's value = the mean of the daylight hours 08:00-16:00 Cyprus time (clouds at night cast no shade).
++
++Every call is counted on the Mac's shared Open-Meteo counter (shroomy/shelf.py) and stays under the caps in
++config/weather.yaml. Cost: 140 points x (days / 14): the first 30 days ~300 calls; then 1 new day = 140 calls.
++
++    uv run python -m shroomy.staging.clouds            # the 30 replay days (meta.json rain_days[0:30])
++Output: data/shade/clouds.npz (private).
++"""
++import json
++from datetime import date
++
++import numpy as np
++import rasterio
++
++from .. import config
++from ..grid import habitat_grid
++from ..weather import openmeteo as OM
++from ..weather.points import _to_table, block_points
++
++OUT = config.DATA / "shade" / "clouds.npz"
++PUBLIC = config.ROOT / "web" / "public" / "data"
++HOURS = range(8, 17)                       # 08:00 .. 16:00 local
++
++
++def cloud_points():
++    with rasterio.open(config.PROCESSED / "trees_250m.tif") as r:
++        tc = r.read(1)
++    with rasterio.open(config.PROCESSED / "elev_250m.tif") as r:
++        el = r.read(1)
++    forest = (tc >= config.load("scoring")["where"]["forest_min_cover"]) & (el > 0.5)
++    return _to_table(block_points(forest, 36), habitat_grid())
++
++
++def main():
++    days = json.loads((PUBLIC / "meta.json").read_text())["rain_days"][:30]
++    first, last = date.fromisoformat(days[0]), date.fromisoformat(days[-1])
++    today = date.today()
++    pts = cloud_points()
++    n = len(pts["lat"])
++    w = config.load("weather")
++    url = w["open_meteo"]["forecast_url"]
++    params = {"hourly": "cloud_cover", "models": w["open_meteo"]["model"], "timezone": w["open_meteo"]["timezone"],
++              "past_days": (today - first).days, "forecast_days": 1}
++    n_days = params["past_days"] + 1
++    print(f"{n} points, {first} .. {last}: about {OM.call_cost(n, 1, n_days):.0f} calls")
++    budget = OM.Budget(w["budget"])
++    reps = []
++    for i in range(0, n, 50):
++        sl = slice(i, i + 50)
++        reps += OM.fetch(url, pts["lat"][sl], pts["lon"][sl], params, 1, n_days, budget,
++                         cache_path=config.DATA / "shade" / f"clouds_raw_{today}_{i}.json")
++    cloud = np.full((len(days), n), np.nan, "float32")
++    for k, rep in enumerate(reps):
++        t = rep["hourly"]["time"]; v = rep["hourly"]["cloud_cover"]
++        for j, d in enumerate(days):
++            vals = [v[q] for q, s in enumerate(t) if s[:10] == d and int(s[11:13]) in HOURS and v[q] is not None]
++            if vals:
++                cloud[j, k] = np.mean(vals) / 100
++    OUT.parent.mkdir(parents=True, exist_ok=True)
++    np.savez_compressed(OUT, days=np.array(days), x=pts["x"], y=pts["y"], lat=pts["lat"], lon=pts["lon"], cloud=cloud)
++    print("daytime cloud, island mean per day (%):", " ".join(f"{100 * np.nanmean(c):.0f}" for c in cloud))
++    print("missing values:", int(np.isnan(cloud).sum()), "| calls used on this Mac today:", f"{budget.today():.0f}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/pipeline/shroomy/staging/shade.py b/pipeline/shroomy/staging/shade.py
+new file mode 100644
+index 0000000..f0dc21c
+--- /dev/null
++++ b/pipeline/shroomy/staging/shade.py
+@@ -0,0 +1,104 @@
++"""SHADE LAYER (Real's ask, 29 Nov 2026): shade on the forest floor, day by day. FOR SHOWING ONLY: not in the score.
++
++Light reaching the forest floor on one day, at each 50 m square:
++
++    light = trees x [ (1 - cloud) x direct sun  +  sky light(cloud) ]
++
++- direct sun: the sun's real path that day (every 20 minutes, sunrise to sunset), the slope and the way it faces,
++  and hills that block the sun (cast shadows up to 8 km away). Clear-sky sun strength from the air the light
++  passes through (Meinel formula, air mass from Kasten & Young 1989).
++- sky light: the light from the whole sky (on a clear day ~15% of the total, an estimate), less on steep slopes.
++- clouds: the day's cloud cover (0..1). Cloud blocks the direct sun; the total on open flat ground follows
++  Kasten & Czeplak (1980): total = clear x (1 - 0.75 x cloud^3.4); the rest of that total is sky light.
++- trees: our own tree map's tree cover (250 m). The tree crowns let through exp(-0.5 x 3) = 22% of the light
++  (Beer-Lambert, leaf area of the crowns = 3: an estimate), so light x (1 - 0.78 x tree cover).
++
++Shade % = 100 x (1 - light / open flat ground on a clear 21 June). So 0% = full summer sun in the open,
++100% = no light at all. An estimate. Settings: config/shade.yaml (NOT in scoring.yaml: the score never reads it).
++"""
++from datetime import date
++
++import numpy as np
++
++from ..habitat.terrain import cast_shadow, slope_aspect
++
++S0 = 1361.0                      # sun's strength above the air, W/m2
++
++
++def sun_path(lat: float, lon: float, day: date, step_min: int = 20):
++    """(azimuth, elevation) of the sun every step_min minutes while it is up. Times in UTC."""
++    n = day.timetuple().tm_yday
++    decl = np.radians(23.44) * np.sin(2 * np.pi * (284 + n) / 365.0)
++    b = 2 * np.pi * (n - 81) / 364.0
++    eot = 9.87 * np.sin(2 * b) - 7.53 * np.cos(b) - 1.5 * np.sin(b)
++    phi = np.radians(lat)
++    out = []
++    for m in range(0, 24 * 60, step_min):
++        solar_h = (m + step_min / 2) / 60 + lon / 15.0 + eot / 60.0
++        ha = np.radians(15.0 * (solar_h - 12.0))
++        sin_el = np.sin(phi) * np.sin(decl) + np.cos(phi) * np.cos(decl) * np.cos(ha)
++        el = np.degrees(np.arcsin(sin_el))
++        if el <= 0.5:
++            continue
++        cos_az = (np.sin(decl) - sin_el * np.sin(phi)) / (np.cos(np.radians(el)) * np.cos(phi))
++        az = np.degrees(np.arccos(np.clip(cos_az, -1, 1)))
++        if ha > 0:
++            az = 360.0 - az
++        out.append((float(az), float(el)))
++    return out
++
++
++def beam_normal(el: float) -> float:
++    """Clear-sky direct sun on a surface facing the sun (W/m2)."""
++    am = 1.0 / (np.sin(np.radians(el)) + 0.50572 * (el + 6.07995) ** -1.6364)
++    return S0 * 0.7 ** (am ** 0.678)
++
++
++def clear_day(dem, res, lat, lon, day, cfg, shadows=True):
++    """Direct sun and sky light on each square on a clear day (Wh/m2), plus the same on open flat ground."""
++    slope, aspect = slope_aspect(dem, res)
++    s, a = np.radians(slope), np.radians(aspect)
++    cs, ss = np.cos(s), np.sin(s)
++    svf = (1 + cs) / 2                                   # share of the sky a slope sees
++    dt = cfg["step_min"] / 60.0
++    direct = np.zeros(dem.shape, "float32")
++    flat_b = flat_d = 0.0
++    for az, el in sun_path(lat, lon, day, cfg["step_min"]):
++        ib = beam_normal(el)
++        z = np.radians(90 - el)
++        inc = np.clip(np.cos(z) * cs + np.sin(z) * ss * np.cos(np.radians(az) - a), 0, None)
++        lit = ~cast_shadow(dem, res, az, el, cfg["shadow_max_m"]) if shadows else 1.0
++        direct += (ib * inc * lit * dt).astype("float32")
++        flat_b += ib * np.sin(np.radians(el)) * dt
++        flat_d += cfg["sky_share"] / (1 - cfg["sky_share"]) * ib * np.sin(np.radians(el)) * dt
++    sky = (flat_d * svf).astype("float32")
++    return direct, sky, flat_b, flat_d
++
++
++def reference(lat, lon, cfg):
++    """Open flat ground on a clear 21 June (Wh/m2): the 0% shade mark."""
++    tot = 0.0
++    for az, el in sun_path(lat, lon, date(2026, 6, 21), cfg["step_min"]):
++        tot += beam_normal(el) * np.sin(np.radians(el)) / (1 - cfg["sky_share"]) * cfg["step_min"] / 60
++    return tot
++
++
++def cloud_factors(cloud, flat_b, flat_d):
++    """How much direct sun and sky light are left under `cloud` (0..1, array or number)."""
++    c = np.clip(np.asarray(cloud, "float32"), 0, 1)
++    total = (flat_b + flat_d) * (1 - 0.75 * c ** 3.4)    # Kasten & Czeplak (1980)
++    fb = 1 - c
++    fd = np.clip((total - flat_b * fb) / flat_d, 0, None)
++    return fb, fd
++
++
++def tree_light(tree_cover, cfg):
++    """Share of the light that gets through the tree crowns (0..1)."""
++    crown_block = 1 - np.exp(-cfg["crown_k"] * cfg["crown_lai"])
++    return 1 - crown_block * np.clip(tree_cover, 0, 1)
++
++
++def shade_pct(direct, sky, trees, cloud, flat_b, flat_d, ref):
++    fb, fd = cloud_factors(cloud, flat_b, flat_d)
++    light = trees * (fb * direct + fd * sky)
++    return np.clip(100 * (1 - light / ref), 0, 100).astype("float32")
+diff --git a/pipeline/shroomy/staging/shade_build.py b/pipeline/shroomy/staging/shade_build.py
+new file mode 100644
+index 0000000..f7599fb
+--- /dev/null
++++ b/pipeline/shroomy/staging/shade_build.py
+@@ -0,0 +1,156 @@
++"""SHADE LAYER: the 30 replay days as 50 m map pictures (Real's ask, 29 Nov 2026). FOR SHOWING ONLY: not in the score.
++
++    uv run python -m shroomy.staging.clouds        # first: the days' cloud cover (Open-Meteo, counted)
++    uv run python -m shroomy.staging.shade_build   # then: this (about 10 minutes, one heavy job)
++
++In:  data/processed/dem_25m.tif (Copernicus DEM, 25 m -> 50 m), trees_250m.tif + elev_250m.tif (our tree map, forest
++     squares = the map's own: land, 15%+ tree cover), data/shade/clouds.npz, web/public/data/meta.json (replay days).
++Out: web/public/data/shade/d00..d29.pmtiles (WebP picture tiles, zoom 7-12) and web/public/data/shade.json
++     (days, island average shade and cloud per day, the colour stretch).
++
++The sun's path changes slowly, so the sun + hills part is worked out every 5 days and blended in between
++(the clouds and the trees are applied for every single day).
++Colours: the numbers stay the real shade %; only the colour scale is stretched to this window's range (Real),
++so slopes and valleys still stand out in winter. The stretch is the same for all 30 days, so days compare.
++"""
++import json
++import shutil
++from pathlib import Path
++import subprocess
++import tempfile
++from datetime import date
++
++import numpy as np
++import rasterio
++from pyproj import Transformer
++from rasterio.transform import Affine
++from scipy import ndimage
++
++from .. import config
++from . import shade as SH
++
++CFG = config.load("shade")
++PUBLIC = config.ROOT / "web" / "public" / "data"
++OUT_DIR = PUBLIC / "shade"
++Z12 = "38.21851414258813"            # metres per pixel at zoom 12 (Web Mercator)
++# Sun (pale yellow) -> deep shade (dark blue). The same stops as the Troodos still pictures; stretched to lo..hi.
++STOPS = [(0, "#fbf0b8"), (30, "#f0d77e"), (50, "#c9c06a"), (62, "#86a86f"), (72, "#4f8a78"),
++         (82, "#336a72"), (90, "#264b63"), (100, "#1a2c48")]
++KEY_EVERY = 5
++
++
++def colour(v):
++    xs = [s for s, _ in STOPS]
++    cs = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in STOPS], "float32")
++    return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1).astype("uint8")
++
++
++def run(*a):
++    subprocess.run([str(x) for x in a], check=True, capture_output=True)
++
++
++def load():
++    with rasterio.open(config.PROCESSED / "dem_25m.tif") as r:
++        d = r.read(1).astype("float32"); t25 = r.transform; crs = r.crs
++    d[d < -100] = 0
++    h, w = d.shape[0] // 2 * 2, d.shape[1] // 2 * 2
++    dem = d[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3))
++    tr = Affine(t25.a * 2, 0, t25.c, 0, t25.e * 2, t25.f)
++    with rasterio.open(config.PROCESSED / "trees_250m.tif") as r:
++        tc = r.read(1).astype("float32")
++    with rasterio.open(config.PROCESSED / "elev_250m.tif") as r:
++        el = r.read(1).astype("float32")
++    forest250 = (tc >= config.load("scoring")["where"]["forest_min_cover"]) & (el > 0.5)
++    pad = lambda a: np.pad(a, ((0, max(0, dem.shape[0] - a.shape[0])), (0, max(0, dem.shape[1] - a.shape[1]))), mode="edge")
++    forest = pad(np.kron(forest250, np.ones((5, 5), bool)))[:dem.shape[0], :dem.shape[1]]
++    tc50 = pad(ndimage.zoom(tc, 5, order=1))[:dem.shape[0], :dem.shape[1]]
++    return dem, tc50, forest, tr, crs
++
++
++def cloud_field(cl, k, shape, tr):
++    """Day k's cloud (0..1) on the 50 m grid: inverse-distance blend of the 140 points, worked out on a 1 km grid
++    and smoothed down to 50 m (the clouds come in ~9 km model squares; this avoids hard block edges)."""
++    h, w = shape
++    step = 20                                                  # 20 x 50 m = 1 km
++    xs = tr.c + (np.arange(0, w, step) + step / 2) * tr.a
++    ys = tr.f + (np.arange(0, h, step) + step / 2) * tr.e
++    X, Y = np.meshgrid(xs, ys)
++    v = cl["cloud"][k]
++    ok = np.isfinite(v)
++    wgt = 1 / ((X[..., None] - cl["x"][ok]) ** 2 + (Y[..., None] - cl["y"][ok]) ** 2 + 1e6)
++    c = ((wgt * v[ok]).sum(-1) / wgt.sum(-1)).astype("float32")
++    big = ndimage.zoom(c, step, order=1)
++    big = np.pad(big, ((0, max(0, h - big.shape[0])), (0, max(0, w - big.shape[1]))), mode="edge")
++    return big[:h, :w]
++
++
++def main():
++    meta = json.loads((PUBLIC / "meta.json").read_text())
++    cl = dict(np.load(config.DATA / "shade" / "clouds.npz"))
++    days = [str(d) for d in cl["days"]]
++    assert days == meta["rain_days"][:30], "clouds.npz is for other days: run shroomy.staging.clouds again"
++    dem, tc, forest, tr, crs = load()
++    print(f"50 m grid {dem.shape}, forest squares (50 m) {int(forest.sum()):,}", flush=True)
++    lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(
++        tr.c + dem.shape[1] * tr.a / 2, tr.f + dem.shape[0] * tr.e / 2)
++    ref = SH.reference(lat, lon, CFG)
++    trees = SH.tree_light(tc, CFG)
++
++    keys = sorted(set(list(range(0, 30, KEY_EVERY)) + [29]))
++    sun = {}
++    for k in keys:
++        print(f"  sun + hills {days[k]}", flush=True)
++        dr, sk, fb, fd = SH.clear_day(dem, 50, lat, lon, date.fromisoformat(days[k]), CFG)
++        sun[k] = (dr.astype("float16"), sk.astype("float16"), fb, fd)
++    shades = np.full((30,) + dem.shape, 255, "uint8")
++    stats = []
++    for k in range(30):
++        a = max(q for q in keys if q <= k); b = min(q for q in keys if q >= k)
++        t = 0.0 if a == b else (k - a) / (b - a)
++        mix = lambda i: (1 - t) * sun[a][i].astype("float32") + t * sun[b][i].astype("float32")
++        c50 = cloud_field(cl, k, dem.shape, tr)
++        sh = SH.shade_pct(mix(0), mix(1), trees, c50, (1 - t) * sun[a][2] + t * sun[b][2],
++                          (1 - t) * sun[a][3] + t * sun[b][3], ref)
++        shades[k][forest] = np.round(sh[forest]).astype("uint8")
++        v = sh[forest]
++        stats.append({"date": days[k], "shade": round(float(v.mean()), 1), "cloud": round(float(np.nanmean(cl["cloud"][k]) * 100))})
++        print(f"  {days[k]}: shade {stats[-1]['shade']}%  cloud {stats[-1]['cloud']}%", flush=True)
++
++    fv = shades[:, forest]
++    lo = float(np.floor(np.percentile(fv, 1) / 5) * 5)
++    hi = float(min(100, np.ceil(np.percentile(fv, 99.5) / 5) * 5))
++    print(f"colour stretch for this window: {lo:.0f}% .. {hi:.0f}%", flush=True)
++
++    if OUT_DIR.exists():
++        shutil.rmtree(OUT_DIR)
++    OUT_DIR.mkdir(parents=True)
++    tmp_root = config.DATA / "shade" / "tmp"
++    tmp_root.mkdir(parents=True, exist_ok=True)
++    for k in range(30):
++        with tempfile.TemporaryDirectory(dir=tmp_root) as td:
++            td = Path(td)
++            s = shades[k]
++            on = s != 255
++            rgb = colour((np.clip(s.astype("float32"), lo, hi) - lo) / (hi - lo) * 100)
++            rgba = np.dstack([rgb, np.where(on, 255, 0).astype("uint8")])
++            with rasterio.open(td / "rgba.tif", "w", driver="GTiff", width=s.shape[1], height=s.shape[0], count=4,
++                               dtype="uint8", crs=crs, transform=tr, compress="deflate") as o:
++                o.write(rgba.transpose(2, 0, 1))
++                o.colorinterp = [rasterio.enums.ColorInterp.red, rasterio.enums.ColorInterp.green,
++                                 rasterio.enums.ColorInterp.blue, rasterio.enums.ColorInterp.alpha]
++            run("gdalwarp", "-q", "-t_srs", "EPSG:3857", "-r", "near", "-tr", Z12, Z12, "-tap", td / "rgba.tif", td / "m.tif")
++            run("gdal_translate", "-q", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=60",
++                "-co", "ZOOM_LEVEL_STRATEGY=LOWER", "-co", "RESAMPLING=NEAREST", td / "m.tif", td / "s.mbtiles")
++            run("gdaladdo", "-q", "-r", "average", td / "s.mbtiles", "2", "4", "8", "16", "32")
++            run("pmtiles", "convert", td / "s.mbtiles", OUT_DIR / f"d{k:02d}.pmtiles")
++        print(f"  tiles {days[k]}: {(OUT_DIR / f'd{k:02d}.pmtiles').stat().st_size / 1e6:.2f} MB", flush=True)
++    shutil.rmtree(tmp_root, ignore_errors=True)
++    (PUBLIC / "shade.json").write_text(json.dumps({
++        "days": stats, "stretch": [lo, hi], "stops": STOPS,
++        "made": date.today().isoformat(), "grid_m": 50}, indent=1))
++    total = sum(p.stat().st_size for p in OUT_DIR.iterdir())
++    print(f"done: 30 days, {total / 1e6:.1f} MB in {OUT_DIR.relative_to(config.ROOT)}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/shade-preview.py b/scripts/shade-preview.py
+new file mode 100644
+index 0000000..3bfac93
+--- /dev/null
++++ b/scripts/shade-preview.py
+@@ -0,0 +1,141 @@
++"""SHADE LAYER: still pictures over Troodos for Real (summer vs winter, sunny vs cloudy). Not published.
++
++    cd pipeline && uv run python ../scripts/shade-preview.py
++Output: data/shade/preview_troodos.png (private, git-ignored).
++"""
++import sys
++from datetime import date
++from pathlib import Path
++
++import numpy as np
++import rasterio
++import yaml
++from PIL import Image, ImageDraw, ImageFont
++from pyproj import Transformer
++from rasterio.windows import from_bounds
++from scipy import ndimage
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "pipeline"))
++from shroomy.staging import shade as SH  # noqa: E402
++
++CFG = yaml.safe_load((ROOT / "config/shade.yaml").read_text())
++PROC = ROOT / "data/processed"
++OUT = ROOT / "data/shade"
++# Troodos: Mt Olympus and around (UTM 36N, metres). 8 km extra all round for hill shadows.
++VIEW = (470000, 3855000, 505000, 3880000)
++PAD = 8000
++STOPS = [(0, "#fbf0b8"), (30, "#f0d77e"), (50, "#c9c06a"), (62, "#86a86f"), (72, "#4f8a78"),
++         (82, "#336a72"), (90, "#264b63"), (100, "#1a2c48")]
++
++
++def hexrgb(h):
++    return [int(h[i:i + 2], 16) for i in (1, 3, 5)]
++
++
++def colour(v):
++    xs = [s for s, _ in STOPS]
++    cs = np.array([hexrgb(c) for _, c in STOPS], "float32")
++    return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1).astype("uint8")
++
++
++def load():
++    w, s, e, n = VIEW[0] - PAD, VIEW[1] - PAD, VIEW[2] + PAD, VIEW[3] + PAD
++    with rasterio.open(PROC / "dem_25m.tif") as r:
++        d = r.read(1, window=from_bounds(w, s, e, n, r.transform)).astype("float32")
++    d[d < -100] = 0
++    h, wd = d.shape[0] // 2 * 2, d.shape[1] // 2 * 2
++    dem = d[:h, :wd].reshape(h // 2, 2, wd // 2, 2).mean((1, 3))          # 50 m
++    with rasterio.open(PROC / "trees_250m.tif") as r:
++        win = from_bounds(w, s, e, n, r.transform)
++        tc = r.read(1, window=win).astype("float32")
++    with rasterio.open(PROC / "elev_250m.tif") as r:
++        el = r.read(1, window=from_bounds(w, s, e, n, r.transform)).astype("float32")
++    forest = np.kron((tc >= 0.15) & (el > 0.5), np.ones((5, 5), bool))[:dem.shape[0], :dem.shape[1]]
++    tc50 = ndimage.zoom(tc, 5, order=1)[:dem.shape[0], :dem.shape[1]]  # smooth 250 m -> 50 m
++    return dem, tc50, forest
++
++
++def hillshade(dem):
++    sl, asp = SH.slope_aspect(dem, 50)
++    s, a = np.radians(sl), np.radians(asp)
++    z = np.radians(45)
++    v = np.cos(z) * np.cos(s) + np.sin(z) * np.sin(s) * np.cos(np.radians(315) - a)
++    return np.clip(v, 0, 1)
++
++
++def panel(sh, forest, hs, title, sub):
++    crop = slice(PAD // 50, -PAD // 50)
++    sh, forest, hs = sh[crop, crop], forest[crop, crop], hs[crop, crop]
++    grey = (200 + 55 * hs)[..., None].repeat(3, -1)
++    rgb = np.where(forest[..., None], colour(sh), grey).astype("uint8")       # forest: the shade alone, no extra hill shading
++    im = Image.fromarray(rgb)
++    top = Image.new("RGB", (im.width, 64), "white")
++    g = ImageDraw.Draw(top)
++    g.text((10, 6), title, fill="black", font=FONT_B)
++    g.text((10, 36), sub, fill="#333", font=FONT)
++    out = Image.new("RGB", (im.width, im.height + 64), "white")
++    out.paste(top, (0, 0)); out.paste(im, (0, 64))
++    return out
++
++
++def font(size, bold=False):
++    for p in (["/System/Library/Fonts/Supplemental/Arial Bold.ttf"] if bold else []) + \
++             ["/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Helvetica.ttc"]:
++        try:
++            return ImageFont.truetype(p, size)
++        except OSError:
++            pass
++    return ImageFont.load_default()
++
++
++FONT, FONT_B = font(20), font(24, True)
++
++
++def main():
++    OUT.mkdir(parents=True, exist_ok=True)
++    dem, tc, forest = load()
++    lon, lat = Transformer.from_crs("EPSG:32636", "EPSG:4326", always_xy=True).transform(
++        (VIEW[0] + VIEW[2]) / 2, (VIEW[1] + VIEW[3]) / 2)
++    ref = SH.reference(lat, lon, CFG)
++    trees = SH.tree_light(tc, CFG)
++    hs = hillshade(dem)
++    days = {}
++    for d in (date(2026, 6, 21), date(2026, 12, 21), date(2026, 11, 29)):
++        print("sun + hills:", d, flush=True)
++        days[d] = SH.clear_day(dem, 50, lat, lon, d, CFG)
++    shots = [
++        (date(2026, 6, 21), 0.0, "Summer: 21 June, clear sky", "Sun high (78° at noon)"),
++        (date(2026, 12, 21), 0.0, "Winter: 21 December, clear sky", "Sun low (32° at noon)"),
++        (date(2026, 11, 29), 0.0, "Today 29 Nov: sunny (0% cloud)", "Example cloud amount"),
++        (date(2026, 11, 29), 0.9, "Today 29 Nov: cloudy (90% cloud)", "Example cloud amount"),
++    ]
++    panels, stats = [], []
++    crop = slice(PAD // 50, -PAD // 50)
++    for d, c, t, sub in shots:
++        direct, sky, fb, fd = days[d]
++        sh = SH.shade_pct(direct, sky, trees, c, fb, fd, ref)
++        f = forest[crop, crop]
++        v = sh[crop, crop][f]
++        stats.append((t, float(np.median(v)), float(np.percentile(v, 10)), float(np.percentile(v, 90))))
++        panels.append(panel(sh, forest, hs, t, sub))
++    W, H = panels[0].size
++    sheet = Image.new("RGB", (2 * W + 30, 2 * H + 190), "white")
++    for k, p in enumerate(panels):
++        sheet.paste(p, (10 + (k % 2) * (W + 10), 10 + (k // 2) * (H + 10)))
++    g = ImageDraw.Draw(sheet)
++    y = 2 * H + 40
++    bar = colour(np.linspace(0, 100, 600))[None].repeat(26, 0)
++    sheet.paste(Image.fromarray(bar), (20, y))
++    for v in (0, 25, 50, 75, 100):
++        g.text((20 + v * 6 - (0 if v == 0 else 40 if v == 100 else 18), y + 30), f"{v}%", fill="black", font=FONT)
++    g.text((20, y + 64), "Shade on the forest floor, from the sun's angle, the hills, the trees", fill="black", font=FONT)
++    g.text((20, y + 88), "and the clouds. An estimate. 0% = full summer sun in the open.", fill="black", font=FONT)
++    g.text((20, y + 114), "Troodos around Mt Olympus, 35 x 25 km, 50 m squares. Grey = not forest.", fill="#555", font=FONT)
++    sheet.save(OUT / "preview_troodos.png", optimize=True)
++    for s in stats:
++        print(f"{s[0]:40s} median {s[1]:5.1f}%  (10% of forest below {s[2]:5.1f}, 10% above {s[3]:5.1f})")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/web/src/i18n/el.ts b/web/src/i18n/el.ts
+index c30194f..83be321 100644
+--- a/web/src/i18n/el.ts
++++ b/web/src/i18n/el.ts
+@@ -153,6 +153,8 @@ export const el: Strings = {
+       rain: { label: "Βροχή", tip: "Η βροχή κάθε μέρας.", avg: (v) => `${num(v)} mm` },
+       temp: { label: "Θερμοκρασία", tip: "Η μέση θερμοκρασία του αέρα κάθε μέρας.", avg: (v) => `${num(v)} °C` },
+       soil: { label: "Έδαφος", tip: "Πόσο υγρά είναι τα πρώτα 7 cm του εδάφους κάθε μέρα.", avg: (v) => `${Math.round(v)}% νερό` },
++      shade: { label: "Σκιά", tip: "Η σκιά στο έδαφος του δάσους κάθε μέρα, σε τετράγωνα 50 m. Για να φαίνεται πώς λειτουργεί το δάσος: δεν μετράει στη βαθμολογία των συνθηκών ανάπτυξης.",
++        avg: (v) => `${Math.round(v)}% σκιά` },
+       year: { label: "Χρονιά", tip: "Οι συνθήκες ανάπτυξης τους τελευταίους 12 μήνες, ανά 2 εβδομάδες: η ίδια βαθμολογία με τον σημερινό χάρτη, με τον καιρό κάθε μέρας.",
+         avg: (v) => `${Math.round(v)}/100` },
+     },
+@@ -175,9 +177,10 @@ export const el: Strings = {
+     scrubTip: "Κάθε μπάρα είναι μία μέρα. Πιο ψηλή μπάρα = περισσότερο εκείνη τη μέρα, σε όλο το νησί. Σύρετε οπουδήποτε εδώ για να περάσετε από τις μέρες.",
+     endAgo: (n) => `Πριν από ${n} μέρες`, drag: "Σύρετε", endToday: "Σήμερα",
+     replayNote: "Ημερήσιες τιμές ανά 3 km, από μοντέλο καιρού με τετράγωνα πλάτους περίπου 9 km.",
++    shadeNote: "Σκιά στο έδαφος του δάσους, από τη γωνία του ήλιου, τους λόφους, τα δέντρα και τα σύννεφα. Εκτίμηση.",
+     todayB: "Σήμερα",
+     replayBtn: "Αναδρομή καιρού",
+-    replayBtnTip: "Δείτε τις τελευταίες 30 μέρες να περνούν πάνω από το νησί, μέρα με τη μέρα: βροχή, θερμοκρασία και υγρασία εδάφους.",
++    replayBtnTip: "Δείτε τις τελευταίες 30 μέρες να περνούν πάνω από το νησί, μέρα με τη μέρα: βροχή, θερμοκρασία, υγρασία εδάφους και σκιά.",
+     cardsBtn: "Κάρτες μανιταριών",
+     cardsBtnTip: "Φωτογραφίες, εποχή, δέντρα και τα παρόμοια θανατηφόρα μανιτάρια για κάθε μανιτάρι.",
+     hint: "<b>Πατήστε δύο φορές</b> στον χάρτη για μεγέθυνση. <b>Πατήστε ένα τετράγωνο</b> για να δείτε τις συνθήκες του.",
+@@ -223,6 +226,8 @@ export const el: Strings = {
+     cond: { title: "Συνθήκες ανάπτυξης σήμερα", left: "Κακές", right: "Πολύ καλές",
+       tip: "Το χρώμα κάθε δασικού τετραγώνου 250 m: πόσο καλές είναι σήμερα οι συνθήκες ανάπτυξης, από κακές (σκούρο πράσινο) έως πολύ καλές (πορτοκαλοκόκκινο). Δεν είναι ένδειξη ότι υπάρχουν μανιτάρια εκεί. Γκρι με γραμμές = φυσικό απόθεμα, κλειστό για συλλογή." },
+     fineNote: "Κομμάτια 50 m · με τη σκιά",
++    shade: { title: "Σκιά εκείνη τη μέρα", pct: (v) => `${v}%`, note: "Χρώματα προσαρμοσμένα σε αυτή την εποχή του χρόνου.",
++      tip: "Η σκιά στο έδαφος του δάσους τη μέρα που δείχνει η αναδρομή, σε τετράγωνα 50 m: από τη γωνία του ήλιου εκείνη τη μέρα, τους λόφους που τον κρύβουν, τα δέντρα και τα σύννεφα της μέρας. Εκτίμηση. Ανοιχτό κίτρινο = περισσότερος ήλιος, σκούρο μπλε = βαθιά σκιά. 0% = πλήρης καλοκαιρινός ήλιος σε ανοιχτό, επίπεδο έδαφος. Τα χρώματα είναι προσαρμοσμένα σε αυτή την εποχή του χρόνου· οι αριθμοί όχι. Δεν μετράει στη βαθμολογία των συνθηκών ανάπτυξης." },
+     reserve: "Φυσικό απόθεμα: <b>κλειστό</b>",
+     aria: (title, left, right, shade, replay) =>
+       `Υπόμνημα χρωμάτων: ${title}, από ${left} έως ${right}.${shade ? " Κάντε σμίκρυνση για να δείτε τις συνθήκες." : ""}${replay ? "" : " Γκρι με γραμμές: φυσικό απόθεμα, κλειστό."}`,
+diff --git a/web/src/i18n/en.ts b/web/src/i18n/en.ts
+index 22b5597..cf74be9 100644
+--- a/web/src/i18n/en.ts
++++ b/web/src/i18n/en.ts
+@@ -158,6 +158,9 @@ export const en = {
+       rain: { label: "Rain", tip: "Rain on each day.", avg: (v: number) => `${v.toFixed(1)} mm` },
+       temp: { label: "Temperature", tip: "Average air temperature on each day.", avg: (v: number) => `${v.toFixed(1)} °C` },
+       soil: { label: "Soil", tip: "How wet the top 7 cm of soil is on each day.", avg: (v: number) => `${Math.round(v)}% water` },
++      // STAGING: shade on the forest floor (Real, 29 Nov 2026). For showing only, not in the score.
++      shade: { label: "Shade", tip: "Shade on the forest floor on each day, in 50 m squares. For showing how the forest works: not part of the growing-conditions score.",
++        avg: (v: number) => `${Math.round(v)}% shade` },
+       year: { label: "Year", tip: "Growing conditions over the last 12 months, every 2 weeks: the same score as today's map, with the weather of each day.",
+         avg: (v: number) => `${Math.round(v)}/100` },
+     },
+@@ -180,9 +183,10 @@ export const en = {
+     scrubTip: "Each bar is one day. Taller bar = more that day, over the whole island. Drag anywhere here to move through the days.",
+     endAgo: (n: number) => `${n} days ago`, drag: "Drag to move", endToday: "Today",
+     replayNote: "Daily values every 3 km, from a weather model whose own squares are about 9 km wide.",
++    shadeNote: "Shade on the forest floor, from the sun's angle, the hills, the trees and the clouds. An estimate.",
+     todayB: "Today",
+     replayBtn: "Weather replay",
+-    replayBtnTip: "Watch the last 30 days move over the island, day by day: rain, temperature and soil wetness.",
++    replayBtnTip: "Watch the last 30 days move over the island, day by day: rain, temperature, soil wetness and shade.",
+     cardsBtn: "Mushroom cards",
+     cardsBtnTip: "Photos, season, trees and the deadly lookalikes for each mushroom.",
+     hint: "<b>Double tap</b> the map to zoom in. <b>Tap a square</b> to see its conditions.",
+@@ -229,6 +233,9 @@ export const en = {
+     cond: { title: "Growing conditions today", left: "Poor", right: "Very good",
+       tip: "Colour of each 250 m forest square: how good the growing conditions are today, from poor (dark green) to very good (orange-red). Not a sign that mushrooms are there. Hatched grey = nature reserve, closed to picking." },
+     fineNote: "50 m patches · shade counted in",
++    // STAGING: the Shade replay. Left / right = the real shade % at the ends of the stretched colour scale.
++    shade: { title: "Shade that day", pct: (v: number) => `${v}%`, note: "Colours stretched for this time of year.",
++      tip: "Shade on the forest floor on the day shown, in 50 m squares: from the sun's angle that day, the hills that block it, the trees and that day's clouds. An estimate. Pale yellow = more sun, dark blue = deep shade. 0% = full summer sun on open, flat ground. The colours are stretched for this time of year; the numbers are not. Not part of the growing-conditions score." },
+     reserve: "Reserve: <b>closed</b>",
+     aria: (title: string, left: string, right: string, shade: boolean, replay: boolean) =>
+       `Colour key: ${title}, from ${left} to ${right}.${shade ? " Zoom out to see the conditions." : ""}${replay ? "" : " Hatched grey: nature reserve, closed."}`,
+diff --git a/web/src/main.ts b/web/src/main.ts
+index cd7557e..62e7a87 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -9,14 +9,14 @@ import "./styles/app.css";
+ import * as maplibregl from "maplibre-gl";
+ import { Protocol } from "pmtiles";
+ import { fileUrl, pmtiles } from "./map/files";
+-import { addOverlays, applyView, setRainData, setReplayFrame, setSelection, setTreeView } from "./map/layers";
++import { addOverlays, addShadeLayers, applyView, setRainData, setReplayFrame, setSelection, setTreeView, type LayerUrls } from "./map/layers";
+ import { baseStyle } from "./map/style";
+ import { Panel } from "./ui/controls";
+ import { loadCellDetail, words, type CellsIndex, type Meta } from "./ui/card";
+ import { mountAgree, mountEmergency } from "./ui/safety";
+ import { applyTheme, systemTheme } from "./ui/theme";
+ import { hideMapTip as hideTip, mountTips, showAt } from "./ui/tips";
+-import { renderLegend } from "./ui/legend";
++import { renderLegend, shadeKey } from "./ui/legend";
+ import { readPatch, type Heat50 } from "./map/heat50";
+ import { mountSpecies } from "./ui/species";
+ import { FullMap, readUrlView, trackMapReady } from "./ui/fullmap";
+@@ -90,7 +90,7 @@ async function main() {
+   // fetches fresh pieces instead of mixing in old cached copies (which breaks PMTiles reads).
+   const ver = encodeURIComponent(`${meta.generated_utc}-${__BUILD_ID__}`);
+   const v = (p: string) => `${abs(p)}?v=${ver}`;
+-  const urls = { terrain: v(pmtiles("tiles/terrain.pmtiles")), cells: v(pmtiles("data/cells.pmtiles")),
++  const urls: LayerUrls = { terrain: v(pmtiles("tiles/terrain.pmtiles")), cells: v(pmtiles("data/cells.pmtiles")),
+     reserves: abs("data/reserves.geojson"),
+     heat: heat ? v(pmtiles("data/heat50.pmtiles")) : undefined,
+     trees: meta.tree_map ? v(pmtiles("data/trees.pmtiles")) : undefined,
+@@ -213,8 +213,20 @@ async function main() {
+         }
+         return n.every((c) => c > 0) ? sum.map((x, k) => x / n[k]) : null;
+       };
++      // STAGING: the Shade replay (data/shade.json + one picture file per day). Left out if missing or for other days.
++      let shade: number[] | null = null;
++      try {
++        const sj = await fetch(abs("data/shade.json"), { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)) as
++          { days: { date: string; shade: number }[]; stretch: [number, number]; stops: [number, string][] } | null;
++        if (sj && sj.days.length === 30 && sj.days.every((d, k) => d.date === meta.rain_days[k])) {
++          shadeKey.lo = sj.stretch[0]; shadeKey.hi = sj.stretch[1]; shadeKey.stops = sj.stops;
++          urls.shade = sj.days.map((_, k) => v(pmtiles(`data/shade/d${String(k).padStart(2, "0")}.pmtiles`)));
++          addShadeLayers(map, urls.shade);
++          shade = sj.days.map((d) => d.shade);
++        }
++      } catch { /* no shade: the other replays still work */ }
+       return { rain: mean("d") ?? new Array(30).fill(0), temp: mean("t"), soil: mean("m"),
+-        year: meta.history ? meta.history.island.map((x) => x ?? NaN) : null };
++        year: meta.history ? meta.history.island.map((x) => x ?? NaN) : null, shade };
+     },
+     onCardClosed: () => { picked = null; applySelection(); },
+     openSpecies,
+diff --git a/web/src/map/layers.ts b/web/src/map/layers.ts
+index 7d1b013..6de860c 100644
+--- a/web/src/map/layers.ts
++++ b/web/src/map/layers.ts
+@@ -58,7 +58,8 @@ export function setTreeView(map: MlMap, t: TreeView) {
+   map.setFilter("trees-fill", treeFilter(t));
+ }
+ /** What the replay shows, day by day, for each ~3 km weather square. */
+-export type ReplayLayer = "rain" | "temp" | "soil" | "year";   // STAGING: "year" = the score, every 2 weeks, 12 months
++export type ReplayLayer = "rain" | "temp" | "soil" | "year" | "shade";   // STAGING: "year" = the score, every 2 weeks, 12 months;
++                                                                         // "shade" = shade on the forest floor, 50 m (NOT in the score)
+ 
+ // Score colours: calm at the low end, warm glow at the top. Lite: brighter top than V5
+ // (V5: 70 #d9b44a, 85 #ee8e4a, 100 #ff6a4d), so "Good" and "Very good" stand out.
+@@ -86,7 +87,7 @@ const cellColor = (v: View) => ramp(["to-number", ["get", `s${v.day}`], 0], SCOR
+ export const TEMP_STOPS: [number, string][] = [[0, "#2b4c9b"], [8, "#6fa8dc"], [13, "#f3ecd2"], [18, "#f6c177"], [23, "#e07b39"], [30, "#a3261a"]];
+ /** Water in the top 7 cm of soil (% of volume): dry = sand, wet = deep blue-green. */
+ export const SOIL_STOPS: [number, string][] = [[5, "#ead9b0"], [15, "#b9cf8f"], [25, "#58a593"], [35, "#2a6f97"], [45, "#173a6b"]];
+-const REPLAY: Record<Exclude<ReplayLayer, "year">, { prop: string; stops: [number, string][] }> = {
++const REPLAY: Record<Exclude<ReplayLayer, "year" | "shade">, { prop: string; stops: [number, string][] }> = {
+   rain: { prop: "d", stops: RAIN1_STOPS }, temp: { prop: "t", stops: TEMP_STOPS }, soil: { prop: "m", stops: SOIL_STOPS },
+ };
+ /** STAGING, the Year replay: frame k of history.pmtiles (y0 = 52 weeks ago .. y26 = today), the map's own colours. */
+@@ -94,7 +95,7 @@ const yearVal = (k: number) => ["to-number", ["get", `y${k}`], 0] as unknown as
+ const yearColor = (k: number) => ramp(yearVal(k), SCORE_STOPS);
+ const yearOpacity = (k: number) => ["case", ["has", `y${k}`], ["interpolate", ["linear"], yearVal(k), 0, 0.62, 50, 0.7, 65, 0.85, 80, 0.95], 0] as unknown as ExpressionSpecification;
+ const rainColor = (v: View): ExpressionSpecification => {
+-  if (v.layer === "year") return ramp(0 as unknown as ExpressionSpecification, RAIN1_STOPS);
++  if (v.layer === "year" || v.layer === "shade") return ramp(0 as unknown as ExpressionSpecification, RAIN1_STOPS);
+   const { prop, stops } = REPLAY[v.layer];
+   const val = ["at", v.replayIndex, ["get", prop]] as unknown as ExpressionSpecification;
+   if (v.layer === "rain") return ramp(["to-number", val, 0], stops);
+@@ -115,6 +116,7 @@ function hatch(theme: Theme): ImageData {
+ }
+ 
+ export interface LayerUrls { terrain: string; reserves: string; cells: string; trees?: string; history?: string;
++  shade?: string[];                    // STAGING, the Shade replay: one picture file per day (web/public/data/shade/dNN.pmtiles)
+   heat?: string; }                     // Lab: the 50 m heat map picture (scripts/lab-heat50.py)
+ 
+ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View) {
+@@ -140,6 +142,7 @@ export function addOverlays(map: MlMap, theme: Theme, urls: LayerUrls, v: View)
+     layout: { visibility: v.mode === "replay" ? "visible" : "none" },
+     paint: { "fill-color": rainColor(v), "fill-opacity": 0.72, "fill-antialias": false },
+   }, firstSymbol);
++  if (urls.shade) addShadeLayers(map, urls.shade, v);
+ 
+   // Today's 250 m forest squares. Closed reserves and forest with no partner tree are not drawn.
+   const SEL_HALO = theme === "dark" ? "#0c1612" : "#ffffff";
+@@ -236,7 +239,9 @@ export function applyView(map: MlMap, v: View) {
+     map.setLayoutProperty("history-fill", "visibility", year ? "visible" : "none");
+     if (year) { map.setPaintProperty("history-fill", "fill-color", yearColor(v.replayIndex)); map.setPaintProperty("history-fill", "fill-opacity", yearOpacity(v.replayIndex)); }
+   }
+-  map.setLayoutProperty("rain-fill", "visibility", replay && !year ? "visible" : "none");
++  const shade = replay && v.layer === "shade" && !!map.getLayer("shade-0");
++  showShade(map, shade ? v.replayIndex : -1);
++  map.setLayoutProperty("rain-fill", "visibility", replay && !year && !shade ? "visible" : "none");
+   map.setLayoutProperty("cells-fill", "visibility", other ? "none" : "visible");
+   if (map.getLayer("trees-fill")) {
+     map.setLayoutProperty("trees-fill", "visibility", v.mode === "trees" ? "visible" : "none");
+@@ -246,7 +251,7 @@ export function applyView(map: MlMap, v: View) {
+   for (const id of ["terrain-detail", "heat50"]) {
+     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", other || (heat && id === "terrain-detail") ? "none" : "visible");
+   }
+-  if (replay && !year) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
++  if (replay && !year && !shade) map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+ }
+ 
+ /** Fast path for the rain replay: only the colour changes. */
+@@ -254,6 +259,9 @@ export function setReplayFrame(map: MlMap, v: View) {
+   const year = v.layer === "year" && !!map.getLayer("history-fill");
+   const shown = !!map.getLayer("history-fill") && map.getLayoutProperty("history-fill", "visibility") === "visible";
+   if (year !== shown) { applyView(map, v); return; }                  // switched between Year and the weather squares
++  const shade = v.layer === "shade" && !!map.getLayer("shade-0");
++  if (shade !== shadeShown(map)) { applyView(map, v); return; }       // switched to or from Shade
++  if (shade) { showShade(map, v.replayIndex); return; }
+   if (year) { map.setPaintProperty("history-fill", "fill-color", yearColor(v.replayIndex)); map.setPaintProperty("history-fill", "fill-opacity", yearOpacity(v.replayIndex)); }
+   else map.setPaintProperty("rain-fill", "fill-color", rainColor(v));
+ }
+@@ -271,3 +279,33 @@ export function setSelection(map: MlMap, cellIndex: number | null, small: GeoJSO
+   (map.getSource("picked") as { setData?: (d: GeoJSON.FeatureCollection) => void } | undefined)?.setData?.(
+     small ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: small }] } : EMPTY);
+ }
++
++// ------------------------------------------------------------ STAGING: the Shade replay (Real, 29 Nov 2026)
++// Shade on the forest floor, one 50 m picture per day (pipeline/shroomy/staging/shade_build.py). NOT in the score.
++// All 30 days are drawn at once, see-through except the day shown, so every day's pieces load together and the
++// replay plays without waiting. They are switched off (and stop loading) when Shade is not chosen.
++const SHADE_OPACITY = 0.85;
++export function addShadeLayers(map: MlMap, files: string[], v?: View) {
++  if (map.getLayer("shade-0") || !map.getLayer("rain-fill")) return;
++  const on = !!v && v.mode === "replay" && v.layer === "shade";
++  files.forEach((url, k) => {
++    map.addSource(`shade-${k}`, { type: "raster", url: `pmtiles://${url}`, tileSize: 256,
++      attribution: k ? undefined : "Shade: Copernicus DEM, our own tree map, Open-Meteo clouds (an estimate)" });
++    map.addLayer({
++      id: `shade-${k}`, type: "raster", source: `shade-${k}`,
++      layout: { visibility: on ? "visible" : "none" },
++      paint: { "raster-opacity": on && k === v!.replayIndex ? SHADE_OPACITY : 0, "raster-fade-duration": 0,
++        "raster-resampling": "nearest" },
++    }, "rain-fill");
++  });
++}
++function shadeShown(map: MlMap) {
++  return !!map.getLayer("shade-0") && map.getLayoutProperty("shade-0", "visibility") === "visible";
++}
++/** Show day k of the Shade replay (k = -1: Shade off). */
++function showShade(map: MlMap, k: number) {
++  for (let j = 0; map.getLayer(`shade-${j}`); j++) {
++    map.setLayoutProperty(`shade-${j}`, "visibility", k >= 0 ? "visible" : "none");
++    map.setPaintProperty(`shade-${j}`, "raster-opacity", j === k ? SHADE_OPACITY : 0);
++  }
++}
+diff --git a/web/src/styles/app.css b/web/src/styles/app.css
+index e61975e..346a5e7 100644
+--- a/web/src/styles/app.css
++++ b/web/src/styles/app.css
+@@ -413,3 +413,8 @@ dialog.agree.short::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter:
+ .tree-key .tree-dot { display: inline-block; }
+ /* STAGING: the Year replay button is just a mushroom (Real), first in the row. */
+ .seg button.icon-only { flex: 0 0 auto; padding: 6px 14px; font-size: 1.25rem; }
++
++/* STAGING (Shade layer): five replay buttons in one row: the icon above the word, so every word fits. */
++.seg.many button:not(.icon-only) { display: flex; flex-direction: column; align-items: center; justify-content: center;
++  gap: 1px; padding: 4px 2px; font-size: 0.8rem; line-height: 1.15; }
++.seg.many button.icon-only { padding: 6px 10px; }
+diff --git a/web/src/ui/controls.ts b/web/src/ui/controls.ts
+index def4ac3..b9683c3 100644
+--- a/web/src/ui/controls.ts
++++ b/web/src/ui/controls.ts
+@@ -16,6 +16,8 @@ const LAYERS: { id: ReplayLayer; label: string; icon: string; color: string; fro
+   { id: "rain", icon: "🌧", color: "#4f97d1", fromZero: true, ...P.layers.rain },
+   { id: "temp", icon: "🌡", color: "#e08a3c", fromZero: false, ...P.layers.temp },
+   { id: "soil", icon: "💧", color: "#58a593", fromZero: false, ...P.layers.soil },
++  // STAGING: shade on the forest floor (Real, 29 Nov 2026). For showing only: NOT in the score.
++  { id: "shade", icon: "🌥", color: "#336a72", fromZero: false, ...P.layers.shade },
+ ];
+ 
+ export interface PanelHooks {
+@@ -269,8 +271,8 @@ export class Panel {
+     const tabs = LAYERS.filter((l) => this.data![l.id]);
+     const year = this.layer === "year" && !!this.meta.history;
+     const n = this.n;
+-    const seg = tabs.length < 2 ? "" : `<div class="seg" role="group" aria-label="${P.segLabel}">${tabs.map((l) =>
+-      `<button type="button" data-layer="${l.id}" data-tip="${l.tip}"${l.iconOnly ? ` class="icon-only" aria-label="${l.label}"` : ""}><span aria-hidden="true">${l.icon}</span>${l.iconOnly ? "" : ` ${l.label}`}</button>`).join("")}</div>`;
++    const seg = tabs.length < 2 ? "" : `<div class="seg${tabs.length > 4 ? " many" : ""}" role="group" aria-label="${P.segLabel}">${tabs.map((l) =>
++      `<button type="button" data-layer="${l.id}" data-tip="${l.tip}"${l.iconOnly ? ` class="icon-only" aria-label="${l.label}"` : ""}><span aria-hidden="true">${l.icon}</span>${l.iconOnly ? "" : ` <span class="seg-label">${l.label}</span>`}</button>`).join("")}</div>`;
+     return `${back}
+       <div class="replay" id="replay">
+         <h2 class="panel-h">${year ? P.yearTitle : P.replayTitle}</h2>
+@@ -284,7 +286,7 @@ export class Panel {
+           <div class="scrub-track" aria-hidden="true"><span class="scrub-fill"></span><span class="scrub-knob"></span></div>
+           <div class="scrub-ends" aria-hidden="true"><span>${year ? P.yearStart : P.endAgo(n - 1)}</span><span>${P.drag}</span><span>${P.endToday}</span></div>
+         </div>
+-        <p class="muted small">${year ? P.yearNote : P.replayNote}</p>
++        <p class="muted small">${year ? P.yearNote : this.layer === "shade" ? P.shadeNote : P.replayNote}</p>
+       </div>`;
+   }
+ 
+diff --git a/web/src/ui/legend.ts b/web/src/ui/legend.ts
+index 5c34b1d..bd39d99 100644
+--- a/web/src/ui/legend.ts
++++ b/web/src/ui/legend.ts
+@@ -10,6 +10,9 @@ const REPLAY_KEY = {
+   soil: { ...L.soil, stops: SOIL_STOPS },
+   year: { ...L.year, stops: SCORE_STOPS },
+ };
++/** STAGING, the Shade replay: the colour scale is stretched to this time of year (Real): data/shade.json "stretch"
++ *  gives the real shade % at each end; the colours between are the file's own stops. Set once shade.json is loaded. */
++export const shadeKey = { lo: 0, hi: 100, stops: [] as [number, string][] };
+ 
+ function gradient(stops: [number, string][]) {
+   const lo = stops[0][0], hi = stops[stops.length - 1][0];
+@@ -33,7 +36,9 @@ export function renderLegend(el: HTMLElement, v: View, zoom: number, hasHeat = f
+   }
+   const replay = v.mode === "replay";
+   const fine = !replay && hasHeat && zoom >= SHADE_ZOOM;      // Lab: the 50 m heat map is showing
+-  const k = replay ? REPLAY_KEY[v.layer]
++  const shade = replay && v.layer === "shade";
++  const k = shade ? { ...L.shade, left: L.shade.pct(shadeKey.lo), right: L.shade.pct(shadeKey.hi), stops: shadeKey.stops }
++    : replay ? REPLAY_KEY[v.layer as Exclude<typeof v.layer, "shade">]
+     : fine ? { ...L.fine, stops: SCORE_STOPS }
+     : { ...L.cond, stops: SCORE_STOPS };
+   const html = `
+@@ -41,6 +46,7 @@ export function renderLegend(el: HTMLElement, v: View, zoom: number, hasHeat = f
+     <div class="ml-bar" style="background:${gradient(k.stops)}" aria-hidden="true"></div>
+     <div class="ml-scale"><span>${k.left}</span><span aria-hidden="true">→</span><span>${k.right}</span></div>
+     ${fine ? `<div class="ml-note">${L.fineNote}</div>` : ""}
++    ${shade ? `<div class="ml-note">${L.shade.note}</div>` : ""}
+     ${replay ? "" : `<div class="ml-closed"><span class="swatch-closed" aria-hidden="true"></span> ${L.reserve}</div>`}`;
+   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+   el.dataset.tip = k.tip;

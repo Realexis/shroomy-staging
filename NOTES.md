@@ -107,3 +107,7 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   (EN + GR), `pipeline/shroomy/staging/trees.py` and `data/trees.pmtiles`. To bring it back: tag `staging-with-tree-map`.
 - Kept: our tree map itself (`data/processed/trees_250m.tif`), which the forest squares and the score use.
 - Weather replay unchanged (🍄 year, Rain, Temperature, Soil).
+
+## 2026-11-29: Shade replay layer: built in a local copy, archived (Real: "kinda lame")
+- Never online. Code saved as a patch + notes + one picture in `docs/archive/shade-layer/` (how to bring it back there).
+- The local copy `shroomy-shade` (646 MB incl. copied tools, 73 MB data, 22.9 MB shade tiles) was deleted.
