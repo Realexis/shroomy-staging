@@ -13,12 +13,7 @@ export interface Meta {
   weather_run: string; generated_utc: string; model: string; days: DayInfo[];
   credits: { name: string; credit: string; licence: string; status: string; use: string }[];
   rain_days: string[];
-  clock: { opens: number; closes: number; soak_mm: number; later_opens?: number | null;
-    /** First day of rain the clock can see, when later than 1 September. */
-    counted_from?: string | null };
   weights: Record<string, number>;
-  /** Score x (biggest 3-day rain in the last `days` days / full_at_mm, never above 1). */
-  water_gate?: { enabled: boolean; full_at_mm: number; days: number };
   /** Lab: the 50 m heat map is on (set by main.ts when data/heat50.json fits this update). */
   heat50?: Heat50;
   /** STAGING: the forest x weather score (pipeline/shroomy/staging/build.py). */
@@ -66,7 +61,7 @@ export function words(v: number) {
 export interface CellsIndex { factors: string[]; inputs: string[]; days: number; }
 export interface CellDetail {
   factors: number[] | null;            // 0..1, in meta weight order; null = no parts stored
-  inputs: number[];                    // rain_30d_mm, pulse_mm, t7_mean_c, soil_percentile, frost_days, rain3_max_mm, gate_pct, rain3_age_d
+  inputs: number[];                    // by name, see cells_info.json "inputs" (rain_30d_mm, t7_mean_c, soil_percentile, …)
   road: [number, number];              // metres to the nearest forest track, road (-1 = none)
   access: { lat: number; lon: number } | null;   // the square's middle; null = in or by a reserve
 }

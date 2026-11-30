@@ -44,10 +44,13 @@ const about: Pairs = [
   ["Tap a square to see why it scored what it did. Nature reserves are <b>closed</b> to picking: they're grey with lines and always score 0.",
     "Πατήστε ένα τετράγωνο για να δείτε γιατί πήρε αυτή τη βαθμολογία. Τα φυσικά αποθέματα είναι <b>κλειστά</b> για συλλογή: είναι γκρι με γραμμές και έχουν πάντα βαθμολογία 0."],
 
+  ["<p>Close up, shady slopes and valleys score a bit higher.</p>",
+    "<p>Σε μεγέθυνση, οι σκιερές πλαγιές και οι κοιλάδες παίρνουν λίγο ψηλότερη βαθμολογία.</p>"],
+
   ["<h2>How it works</h2>", "<h2>Πώς δουλεύει</h2>"],
   ["<p><b>The forest tells us where. The weather tells us when.</b></p>", "<p><b>Το δάσος μάς λέει πού. Ο καιρός μάς λέει πότε.</b></p>"],
-  ["<b>Where:</b> dense forest where pine is mixed with other trees and shrubs, at the right height for the month.",
-    "<b>Πού:</b> πυκνό δάσος όπου τα πεύκα είναι ανάμεικτα με άλλα δέντρα και θάμνους, στο σωστό υψόμετρο για τον μήνα."],
+  ["<b>Where:</b> dense forest where pine is mixed with other trees, at the right height for the month.",
+    "<b>Πού:</b> πυκνό δάσος όπου τα πεύκα είναι ανάμεικτα με άλλα δέντρα, στο σωστό υψόμετρο για τον μήνα."],
   ["<b>When:</b> the first good autumn rain (15 mm or more in 3 days) switches the season on. Mushrooms usually follow 1–3 weeks later, and the season lasts about 3 months.",
     "<b>Πότε:</b> η πρώτη καλή φθινοπωρινή βροχή (15 mm ή περισσότερο σε 3 μέρες) ανοίγει τη σεζόν. Τα μανιτάρια βγαίνουν συνήθως 1–3 εβδομάδες αργότερα, και η σεζόν κρατά περίπου 3 μήνες."],
   ["We tested this against real finds from past years, and it beat our old score.",

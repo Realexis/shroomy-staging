@@ -29,7 +29,7 @@ export VITE_STAGING=1 VITE_UX=1 VITE_NOINDEX=1 VITE_COUNTER=off VITE_SITE_URL="$
 (cd "$ROOT/web" && VITE_LANG=el VITE_OTHER_LANG_URL=../ VITE_FILES_BASE=../../shroomy-staging/ npm run build >"$WORK/build-el.log" 2>&1) \
   || { tail -30 "$WORK/build-el.log"; fail "site build failed (Greek)"; }
 rm -rf "$EL"; mkdir -p "$EL"
-rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=CNAME "$DIST/" "$EL/"
+rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=brand --exclude=site.webmanifest --exclude=CNAME "$DIST/" "$EL/"
 (cd "$ROOT/web" && VITE_OTHER_LANG_URL=el/ VITE_FILES_BASE=../shroomy-staging/ npm run build >"$WORK/build.log" 2>&1) \
   || { tail -30 "$WORK/build.log"; fail "site build failed"; }
 # Data, map tiles and the map worker come from staging: keep the UX site tiny.

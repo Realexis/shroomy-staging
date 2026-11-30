@@ -42,7 +42,11 @@ PUBLIC = config.ROOT / "web" / "public" / "data"
 LIVE_FILES = {"meta.json": "meta.json", "cells_info.json": "cells_info.json", "cells_info.bin": "cells_info.bin.zip",
               "cells_road.bin": "cells_road.bin.zip", "cells.pmtiles": "cells.pmtiles.zip",
               "rain.geojson": "rain.geojson", "reserves.geojson": "reserves.geojson", "views.json": "views.json"}
-COPY_AS_IS = ["cells_road.bin", "rain.geojson", "reserves.geojson", "views.json"]
+COPY_AS_IS = ["cells_road.bin", "reserves.geojson", "views.json"]
+# Clean-up (Real, 30 Nov 2026): only what the site reads is published.
+CARD_INPUTS = ["rain_30d_mm", "t7_mean_c", "soil_percentile", "frost_days"]      # of live's inputs: card + 50 m map
+RAIN_KEEP = ["d", "t", "m"]                  # rain.geojson: daily rain, temperature, soil (the replay); not r7 / r30
+OLD_META = ["clock", "water_gate", "season_share", "public_hexagon_resolution", "general_map_trees"]   # old score
 FACTORS = ["forest", "temperature", "season_altitude", "first_rain", "shade"]
 EXTRA_INPUTS = ["tree_cover_pct", "not_pine_pct", "first_rain_age_d"]
 N_DAYS = 8                   # live's days (today + 7); the score is worked out for all of them
@@ -227,6 +231,10 @@ def main():
     for f in COPY_AS_IS:
         if f != "cells_road.bin":
             shutil.copy(LIVE_DIR / f, PUBLIC / f)
+    rain_gj = json.loads((LIVE_DIR / "rain.geojson").read_text())
+    for ft in rain_gj["features"]:
+        ft["properties"] = {k: v for k, v in ft["properties"].items() if k in RAIN_KEEP}
+    (PUBLIC / "rain.geojson").write_text(json.dumps(rain_gj, separators=(",", ":")))
 
     # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
@@ -235,11 +243,12 @@ def main():
     extra = {"tree_cover_pct": np.broadcast_to((trees["tree_cover"] * 100)[:, None], (n, N_DAYS)),
              "not_pine_pct": np.broadcast_to((WH.not_pine_share(trees) * 100)[:, None], (n, N_DAYS)),
              "first_rain_age_d": age}
-    i10 = np.stack([inputs[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)[:, :PUB_DAYS]
+    pub_inputs = [k for k in ix["inputs"] if k in CARD_INPUTS]
+    i10 = np.stack([inputs[k] for k in pub_inputs] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)[:, :PUB_DAYS]
     body = np.concatenate([f100, i10], axis=2).reshape(n, -1)
     np.concatenate([body, road], axis=1).astype("<i2").tofile(PUBLIC / "cells_info.bin")
     (PUBLIC / "cells_info.json").write_text(json.dumps({
-        **ix, "cells": n, "days": PUB_DAYS, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
+        **ix, "cells": n, "days": PUB_DAYS, "factors": FACTORS, "inputs": pub_inputs + EXTRA_INPUTS,
         "staging": "forest squares from our tree map; weather and road distances from live"}))
     # "Drive there" pins: the square's middle, NaN in / touching a nature reserve (as live)
     to_ll = Transformer.from_crs(g.crs, "EPSG:4326", always_xy=True)
@@ -286,8 +295,8 @@ def main():
     m["first_rain"] = {"mm": Cw["first_rain_mm"], "days": Cw["window_days"], "wait": Cw["wait_days"],
                        "full_from": Cw["wait_days"] + Cw["rise_days"], "full_to": Cw["full_to_day"],
                        "fade": Cw["fade_days"], "season_starts": Cw["season_starts"], "troodos": tro, **rain_src}
-    m["clock"] = {**meta["clock"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
-    m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
+    for k in OLD_META:
+        m.pop(k, None)
     m["credits"] = public_credits(config.load("sources"))
     m["history"] = hist_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))

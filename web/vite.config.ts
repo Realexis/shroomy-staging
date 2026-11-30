@@ -58,6 +58,8 @@ function pageLanguage(lang: string, noindex: boolean, siteUrl: string, staging =
         let out = html;
         if (lang === "el") {
           out = squash(out).replace('<html lang="en">', '<html lang="el">');
+          // The Greek pages sit in el/ and use the English build's icons and app file (no copy in el/).
+          out = out.split('href="brand/').join('href="../brand/').split('href="site.webmanifest"').join('href="../site.webmanifest"');
           const page = ctx.path.includes("about") ? "about" : "index";
           const pairs = [...HTML_EL.both, ...HTML_EL[page]].sort((a, b) => b[0].length - a[0].length);
           for (const [en, el] of pairs) {
@@ -92,7 +94,8 @@ export default defineConfig(({ mode }) => {
   // UX copy, Mac only (VITE_DATA_PROXY=1): the dev server borrows staging's published data and map tiles
   // (realexis.github.io/shroomy-staging), so the site runs on this Mac (and a phone on the same Wi-Fi) without
   // the big files here. Their published names end in .zip (see src/map/files.ts).
-  server: env.VITE_DATA_PROXY === "1" ? { proxy: { "^/(data|tiles)/": { target: "https://realexis.github.io",
+  // VITE_DATA_PROXY=tiles: only the map tiles; the data comes from this folder's own build (web/public/data).
+  server: env.VITE_DATA_PROXY ? { proxy: { [env.VITE_DATA_PROXY === "tiles" ? "^/tiles/" : "^/(data|tiles)/"]: { target: "https://realexis.github.io",
     changeOrigin: true, rewrite: (p: string) => "/shroomy-staging" + p.replace(/\.(pmtiles|bin)(?=\?|$)/, ".$1.zip") } } } : undefined,
   plugins: [privateData(), pageLanguage(env.VITE_LANG ?? "en", env.VITE_NOINDEX === "1", env.VITE_SITE_URL ?? "", env.VITE_STAGING === "1")],
   build: {

@@ -76,7 +76,7 @@ export VITE_STAGING=1 VITE_NOINDEX=1 VITE_COUNTER=off VITE_SITE_URL="$SITE"
 [ -d "$ROOT/web/node_modules" ] || (cd "$ROOT/web" && npm ci --no-audit --no-fund >"$WORK/npm.log" 2>&1) || fail "npm ci failed"
 (cd "$ROOT/web" && VITE_LANG=el VITE_OTHER_LANG_URL=../ VITE_FILES_BASE=../ npm run build >"$WORK/build-el.log" 2>&1) || { tail -30 "$WORK/build-el.log"; fail "site build failed (Greek)"; }
 rm -rf "$EL"; mkdir -p "$EL"
-rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=CNAME "$DIST/" "$EL/"
+rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=brand --exclude=site.webmanifest --exclude=CNAME "$DIST/" "$EL/"
 (cd "$ROOT/web" && VITE_OTHER_LANG_URL=el/ npm run build >"$WORK/build.log" 2>&1) || { tail -30 "$WORK/build.log"; fail "site build failed"; }
 rsync -a "$EL/" "$DIST/el/"
 rm -f "$DIST/CNAME"

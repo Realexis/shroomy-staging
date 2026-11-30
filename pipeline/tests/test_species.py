@@ -7,10 +7,6 @@ from shroomy import config
 from shroomy.export.roads import Nearest
 from shroomy.export.species import allowed_photos
 from shroomy.score import species as SP
-from shroomy.score.factors import FACTORS, combine
-
-W = {"rain_total": 0.20, "rain_pulse": 0.15, "temperature": 0.25,
-     "soil_moisture": 0.15, "season_altitude": 0.15, "shade": 0.10}
 SPEC = {"trees": [1, 2], "bands": [2, 3], "months": [10, 11, 12, 1]}
 
 
@@ -34,27 +30,6 @@ def test_species_habitat_respects_closed_reserves():
 def test_season_window_wraps_new_year():
     assert SP.in_season(1, SPEC) and SP.in_season(10, SPEC)
     assert not SP.in_season(3, SPEC)
-
-
-def test_species_score_is_zero_out_of_season():
-    f = {k: np.array([1.0]) for k in FACTORS}
-    assert SP.species_score(f, W, np.array([1]), 6, SPEC)[0] == 0
-
-
-def test_species_score_equals_general_with_full_season():
-    """Inside the window the species score is the general formula with season = 1."""
-    f = {k: np.array([0.3, 0.8]) for k in FACTORS}
-    f1 = dict(f, season_altitude=np.array([1.0, 1.0]))
-    s = SP.species_score(f, W, np.array([1, 1]), 11, SPEC)
-    assert np.allclose(s, combine(f1, W, np.array([1, 1])))
-
-
-def test_base_plus_season_rebuilds_general_score():
-    f = {k: np.array([0.4]) for k in FACTORS}
-    f["season_altitude"] = np.array([0.5])
-    general = combine(f, W, np.array([1]))
-    rebuilt = SP.base_score(f, W) + SP.season_share(W) * 0.5
-    assert np.allclose(general, rebuilt)
 
 
 def test_months_text():
