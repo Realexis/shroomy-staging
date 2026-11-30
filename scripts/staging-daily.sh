@@ -63,7 +63,11 @@ say "code: $(git -C "$ROOT" log -1 --format='%h %s')"
 
 # 1. our own weather (Open-Meteo, same model and points as live; ~1,160 calls a day, a full 31-day fetch only when the
 #    history has a gap). If the weather source is down, stop: the site keeps yesterday and the next run tries again.
-(cd "$ROOT/pipeline" && uv run python -m shroomy.daily) || fail "weather download failed (Open-Meteo down?)"
+if [ -f "$ROOT/data/processed/weather/run_$TODAY.npz" ] && [ -z "${REFETCH:-}" ]; then
+  say "today's weather is already downloaded (a re-run costs no calls; REFETCH=1 downloads again)"
+else
+  (cd "$ROOT/pipeline" && uv run python -m shroomy.daily) || fail "weather download failed (Open-Meteo down?)"
+fi
 # 2. data
 (cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed"
 # The 50 m close-up is a nice-to-have: if it fails (e.g. the disk is full), publish without it. The site then shows the

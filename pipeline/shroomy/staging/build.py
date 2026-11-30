@@ -242,7 +242,7 @@ def main():
 
     # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
-             "season_altitude": season, "first_rain": f_first, "shade": np.broadcast_to(shade, (n, N_DAYS))}
+             "season_altitude": season, "first_rain": f_first, "shade": np.broadcast_to(shade[:, None], (n, N_DAYS))}
     f100 = np.stack([np.where(general[:, None], np.round(parts[k] * 100), -1) for k in FACTORS], axis=2)[:, :PUB_DAYS]
     extra = {"tree_cover_pct": np.broadcast_to((trees["tree_cover"] * 100)[:, None], (n, N_DAYS)),
              "not_pine_pct": np.broadcast_to((WH.not_pine_share(trees) * 100)[:, None], (n, N_DAYS)),
