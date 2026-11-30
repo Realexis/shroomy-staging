@@ -40,8 +40,14 @@ def _to_table(pts, g):
             "block_row": np.array([p[2] for p in pts]), "block_col": np.array([p[3] for p in pts])}
 
 
+POINTS = config.PROCESSED / "weather_points.npz"     # STAGING: live's exact points, saved once (staging/forest.py --points)
+
+
 def main_points():
     g = habitat_grid()
+    if POINTS.exists():
+        with np.load(POINTS) as z:
+            return {k: z[k] for k in z.files}
     hab = _habitat()
     k = int(config.load("region")["grids"]["weather_m"] / g.res)        # 12
     return _to_table(block_points(hab["land_fraction"] > 0.5, k), g)

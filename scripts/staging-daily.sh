@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # STAGING daily update: live's weather + the change being tested -> realexis.github.io/shroomy-staging
 #
-# 1. pipeline/shroomy/staging/build.py: download live's published map files for today (no weather calls),
-#    add the new score, write web/public/data.
+# 1. pipeline/shroomy/daily.py: our own weather download; pipeline/shroomy/staging/build.py: the score and the
+#    site's data files in web/public/data.
 # 2. scripts/lab-heat50.py: the 50 m close-up map from the new score.
 # 3. Build the site twice (Greek in el/, then English), with noindex, no visit counter and the STAGING label.
 # 4. scripts/staging-check.sh: banned words, noindex, label, safety line, no CNAME, no finds.
 # 5. Publish the build to branch gh-pages of Realexis/shroomy-staging (never a force-push).
 #
-# Stops without publishing if live has not published today yet (run again later) or any step fails.
+# Stops without publishing if the weather download or any step fails (a later run tries again).
 # Once today is published, later runs stop at once (FORCE=1 publishes again).
 # It never writes to the live repos (Realexis/shroomy, cyprus-mushroom-finder) or the lab.
 set -euo pipefail
@@ -61,8 +61,11 @@ fi
 say "code: $(git -C "$ROOT" log -1 --format='%h %s')"
 (cd "$ROOT/pipeline" && uv sync -q) || fail "could not set up the Python tools"
 
-# 1-2. data
-(cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed (live not published yet?)"
+# 1. our own weather (Open-Meteo, same model and points as live; ~1,160 calls a day, a full 31-day fetch only when the
+#    history has a gap). If the weather source is down, stop: the site keeps yesterday and the next run tries again.
+(cd "$ROOT/pipeline" && uv run python -m shroomy.daily) || fail "weather download failed (Open-Meteo down?)"
+# 2. data
+(cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed"
 # The 50 m close-up is a nice-to-have: if it fails (e.g. the disk is full), publish without it. The site then shows the
 # plain 50 m shade squares close up (main.ts uses heat50 only when it matches today's update).
 (cd "$ROOT/pipeline" && uv run python ../scripts/lab-heat50.py) || {

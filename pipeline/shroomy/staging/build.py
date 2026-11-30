@@ -1,15 +1,16 @@
-"""The daily STAGING build: live's weather, the new forest x weather score. No weather calls.
+"""The daily STAGING build: OUR OWN weather + the forest x weather score (go-live prep, 30 Nov 2026).
 
-1. Download live's published map files (https://shroomymap.cy/data/...) for today. They hold live's
-   own numbers for every 250 m forest square and day (7-day temperature, frost days, rain, soil, shade)
-   and the rain at every weather point. So staging shows the SAME weather as live, to the decimal.
-2. Keep live's past rain (rain.py) and find each square's first soaking rain of the season (15 mm+).
+0. Before this, the robot runs `python -m shroomy.daily`: our own Open-Meteo download (same model and points as live)
+   -> data/processed/weather/run_<today>.npz. No live files are needed any more.
+1. Forest squares from our tree map (forest.py); per square: temperature, frost, rain, soil (weather.py).
+2. The season's first soaking rain (15 mm+) per square from the rain memory (rain.py, back to 1 September).
 3. Score: map = 100 x WHERE x (0.5 + 0.5 x WHEN)   (score/where.py, score/when.py, scoring.yaml)
-4. Write the site's data files in web/public/data (same names and layout as live, plus the new parts).
-   Then scripts/lab-heat50.py redraws the 50 m map and the site is built (scripts/staging-daily.sh).
+4. Write the site's data files in web/public/data. Then scripts/lab-heat50.py redraws the 50 m map and the site is
+   built (scripts/staging-daily.sh).
+The old "live's files" helpers below (fetch_live, read_squares, read_details) are kept only for
+scripts/staging-vs-live.py, which compares our weather with live's while both run.
 
-Run:  cd pipeline && uv run python -m shroomy.staging.build [--any-day]
-      --any-day: use live's files even when they are not from today (testing).
+Run:  cd pipeline && uv run python -m shroomy.staging.build
 """
 import json
 import shutil
@@ -34,6 +35,9 @@ from ..score.downscale import Interpolator
 from . import rain as RAIN
 from . import forest as FOREST
 from . import history as HIST
+from . import weather as WX
+from ..export import roads as ROADS
+import rasterio
 
 LIVE = "https://shroomymap.cy/"
 LIVE_DIR = config.DATA / "staging" / "live"
@@ -42,7 +46,7 @@ PUBLIC = config.ROOT / "web" / "public" / "data"
 LIVE_FILES = {"meta.json": "meta.json", "cells_info.json": "cells_info.json", "cells_info.bin": "cells_info.bin.zip",
               "cells_road.bin": "cells_road.bin.zip", "cells.pmtiles": "cells.pmtiles.zip",
               "rain.geojson": "rain.geojson", "reserves.geojson": "reserves.geojson", "views.json": "views.json"}
-COPY_AS_IS = ["cells_road.bin", "rain.geojson", "reserves.geojson", "views.json"]
+INPUTS = ["rain_30d_mm", "t7_mean_c", "soil_percentile", "frost_days"]   # per square and day, x10 in cells_info.bin
 FACTORS = ["forest", "temperature", "season_altitude", "first_rain", "shade"]
 EXTRA_INPUTS = ["tree_cover_pct", "not_pine_pct", "first_rain_age_d"]
 N_DAYS = 8                   # live's days (today + 7); the score is worked out for all of them
@@ -108,11 +112,9 @@ def read_details(ix):
 
 
 # ------------------------------------------------------------------ 3. the score
-def first_rain(props, rows, cols, g, meta, C):
-    """Days since each square's first soaking rain of the season, for days 0..7. Also the date per square."""
-    x, y, pr = RAIN.live_points(LIVE_DIR / "rain.geojson")
-    rain_days = meta["rain_days"]
-    today = meta["weather_run"]
+def first_rain(x, y, pr, rain_days, today, rows, cols, g, C):
+    """Days since each square's first soaking rain of the season, for days 0..7. Also the date per square.
+    x, y, pr: the weather points and their daily rain on `rain_days` (30 past days + today + 7 next)."""
     store = RAIN.update_store(x, y, pr, rain_days, today)
     if not RAIN.BACKFILL.exists():
         raise SystemExit("no back-fill rain yet: uv run python -m shroomy.staging.rain --backfill ../../shroomy-rnd")
@@ -188,23 +190,33 @@ def live_weather_on(F_, lrows, lcols, lprops, fac, inp, road, lapse):
 
 
 def main():
-    any_day = "--any-day" in sys.argv
     S = config.load("scoring")
     Wc, Cw, T = S["where"], S["when"], S["score"]["temperature"]
-    meta = fetch_live(any_day)
-    ix = json.loads((LIVE_DIR / "cells_info.json").read_text())
-    lprops, lrows, lcols, g = read_squares(ix)
-    fac, inp, lroad = read_details(ix)
-    today = meta["weather_run"]
-    dates8 = [d["date"] for d in meta["days"]][:N_DAYS]
+    today = datetime.now(ZoneInfo("Asia/Nicosia")).date().isoformat()
+    w = WX.load_run(today)                                      # our own weather (shroomy.daily ran first)
+    g = habitat_grid()
+    days_info = WX.day_info(w)
+    dates8 = [d["date"] for d in days_info]
+    rdays = WX.rain_days(w)
 
-    # OUR forest squares (tree map, 15%+ tree cover, on land) and live's weather on them
-    F_ = FOREST.squares(LIVE_DIR / "reserves.geojson", today)
+    # OUR forest squares (tree map, 15%+ tree cover, on land) and our weather on them
+    F_ = FOREST.squares(config.CONFIG_DIR / "reserves.geojson", today)
     rows, cols, band, elev = F_["rows"], F_["cols"], F_["band"], F_["elev"]
     n = len(rows)
     general = F_["general"]
-    t7, frost, shade, inputs, road, same = live_weather_on(F_, lrows, lcols, lprops, fac, inp, lroad, T["lapse_rate_c_per_km"])
-    say(f"{n:,} forest squares from our tree map ({int(general.sum()):,} scored; {int(same.sum()):,} also live's squares), "
+    t7, frost, rain30, soil = WX.per_square(w, rows, cols, elev, g)
+    with rasterio.open(config.PROCESSED / "shade_250m.tif") as sh:
+        shade = np.nan_to_num(sh.read(1)[rows, cols], nan=0.5)
+    sx, sy = g.west + (cols + 0.5) * g.res, g.north - (rows + 0.5) * g.res
+    rd = ROADS.load()
+    road = np.full((n, 2), -1, "int16")
+    if rd:
+        dt, dr, _ = rd.distances(sx, sy)
+        road[:, 0] = np.clip(np.nan_to_num(dt, nan=-1), -1, 32000)
+        road[:, 1] = np.clip(np.nan_to_num(dr, nan=-1), -1, 32000)
+    inputs = {"rain_30d_mm": rain30, "t7_mean_c": t7, "soil_percentile": soil, "frost_days": frost}
+    inputs = {k: np.where(np.isfinite(v), np.round(v * 10), -10).astype("int16") for k, v in inputs.items()}
+    say(f"{n:,} forest squares from our tree map ({int(general.sum()):,} scored); our weather {w['model']}, "
         f"days {dates8[0]} .. {dates8[-1]}")
 
     # WHERE: temperature (live's 7-day mean and frost days, new band) + our tree map
@@ -216,7 +228,8 @@ def main():
 
     # WHEN: season x altitude + first-rain window
     season = np.stack([F.season_factor(int(d[5:7]), band, S["score"]["season_altitude"]) for d in dates8], axis=1)
-    age, first_age0, rain_src = first_rain(None, rows, cols, g, meta, Cw)
+    age, first_age0, rain_src = first_rain(w["x"], w["y"], w["precip"][:, [w["dates"].index(d) for d in rdays]],
+                                           rdays, today, rows, cols, g, Cw)
     f_first = WN.window(age, Cw)
     when = WN.when_score(season, f_first)
     score = WN.map_score(where, when, Cw)
@@ -224,9 +237,8 @@ def main():
 
     # ------------------------------------------------------------------ 4. write the site's data
     PUBLIC.mkdir(parents=True, exist_ok=True)
-    for f in COPY_AS_IS:
-        if f != "cells_road.bin":
-            shutil.copy(LIVE_DIR / f, PUBLIC / f)
+    shutil.copy(config.CONFIG_DIR / "reserves.geojson", PUBLIC / "reserves.geojson")
+    _write_geojson(PUBLIC / "rain.geojson", WX.replay_features(w), ndigits=4)   # the weather replay
 
     # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
@@ -235,12 +247,14 @@ def main():
     extra = {"tree_cover_pct": np.broadcast_to((trees["tree_cover"] * 100)[:, None], (n, N_DAYS)),
              "not_pine_pct": np.broadcast_to((WH.not_pine_share(trees) * 100)[:, None], (n, N_DAYS)),
              "first_rain_age_d": age}
-    i10 = np.stack([inputs[k] for k in ix["inputs"]] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)[:, :PUB_DAYS]
+    i10 = np.stack([inputs[k] for k in INPUTS] + [np.round(extra[k] * 10) for k in EXTRA_INPUTS], axis=2)[:, :PUB_DAYS]
     body = np.concatenate([f100, i10], axis=2).reshape(n, -1)
     np.concatenate([body, road], axis=1).astype("<i2").tofile(PUBLIC / "cells_info.bin")
     (PUBLIC / "cells_info.json").write_text(json.dumps({
-        **ix, "cells": n, "days": PUB_DAYS, "factors": FACTORS, "inputs": ix["inputs"] + EXTRA_INPUTS,
-        "staging": "forest squares from our tree map; weather and road distances from live"}))
+        "cells": n, "days": PUB_DAYS, "factors": FACTORS, "inputs": INPUTS + EXTRA_INPUTS,
+        "layout": "int16 little-endian; per cell: days x (factors x100, inputs x10), then track_m, road_m; -1 = none",
+        "road_layout": "cells_road.bin: float32 little-endian; per cell: lat, lon of the square's centre; NaN = in/touching a nature reserve",
+        "staging": "forest squares from our tree map; our own weather (Open-Meteo, same model and points as live)"}))
     # "Drive there" pins: the square's middle, NaN in / touching a nature reserve (as live)
     to_ll = Transformer.from_crs(g.crs, "EPSG:4326", always_xy=True)
     clo, cla = to_ll.transform(g.west + (cols + 0.5) * g.res, g.north - (rows + 0.5) * g.res)
@@ -269,11 +283,11 @@ def main():
 
     # meta: live's, with the new score described
     tro = troodos_first_rain(first_age0, general, elev, rows, g, today)
-    m = dict(meta)
-    m["generated_utc"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
-    m["live_generated_utc"] = meta["generated_utc"]
+    m = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="minutes"), "weather_run": today,
+         "model": w["model"], "weather_source": "own: Open-Meteo, same model and points as live",
+         "rain_days": rdays, "safety": "Conditions only. Never eat a wild mushroom based on this map, an app or an AI."}
     m["staging"] = True
-    m["days"] = meta["days"][:PUB_DAYS]
+    m["days"] = days_info[:PUB_DAYS]
     wsum = sum(Wc["weights"].values())
     m["weights"] = {"forest": round((Wc["weights"]["tree_cover"] + Wc["weights"]["mixed"]) / wsum, 4),
                     "temperature": round(Wc["weights"]["temperature"] / wsum, 4),
@@ -286,8 +300,8 @@ def main():
     m["first_rain"] = {"mm": Cw["first_rain_mm"], "days": Cw["window_days"], "wait": Cw["wait_days"],
                        "full_from": Cw["wait_days"] + Cw["rise_days"], "full_to": Cw["full_to_day"],
                        "fade": Cw["fade_days"], "season_starts": Cw["season_starts"], "troodos": tro, **rain_src}
-    m["clock"] = {**meta["clock"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
-    m["water_gate"] = {**meta.get("water_gate", {}), "enabled": False}
+    m["clock"] = {"opens": Cw["wait_days"], "closes": Cw["full_to_day"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
+    m["water_gate"] = {"enabled": False}
     m["credits"] = public_credits(config.load("sources"))
     m["history"] = hist_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))
@@ -296,7 +310,7 @@ def main():
         f"max {np.nanmax(score[:, 0]):.0f} ({int(general.sum()):,} squares on the map)")
     say(f"first good rain in Troodos: {tro['date']} ({tro['share_with_rain']:.0%} of {tro['squares']} squares)")
     (config.DATA / "staging" / "last_build.json").write_text(json.dumps({
-        "weather_run": today, "live_generated_utc": meta["generated_utc"], "built_utc": m["generated_utc"],
+        "weather_run": today, "weather": "own", "built_utc": m["generated_utc"],
         "median_today": float(np.nanmedian(score[:, 0])), "troodos_first_rain": tro, "rain": rain_src}, indent=1))
 
 

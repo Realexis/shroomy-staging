@@ -114,8 +114,51 @@ def squares(reserves_geojson: Path, today: str):
             "general": general, "burned": burned, "g": g}
 
 
+def make_points(habitat_tif: Path):
+    """Save live's 3 km weather points (one per 3 km block with land, at its land's middle; weather/points.py)
+    from live's habitat file, so our own weather download asks for exactly the same places as live."""
+    from ..weather import points as WP
+    with rasterio.open(habitat_tif) as s:
+        land = s.read(list(s.descriptions).index("land_fraction") + 1) > 0.5
+    g = habitat_grid()
+    k = int(config.load("region")["grids"]["weather_m"] / g.res)
+    t = WP._to_table(WP.block_points(land, k), g)
+    WP.POINTS.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(WP.POINTS, **t)
+    print(f"{len(t['x'])} weather points -> {WP.POINTS}")
+
+
+def make_shade(shade50: Path):
+    """250 m square shade (0..1) = the mean of its 50 m terrain-shade squares (the site's shade50 tiles), for the
+    50 m map's shade step (scripts/lab-heat50.py). Made once: terrain does not change."""
+    import subprocess, tempfile
+    g = habitat_grid()
+    te = [g.west, g.north - g.height * g.res, g.west + g.width * g.res, g.north]
+    with tempfile.TemporaryDirectory(dir=config.DATA) as t:
+        t = Path(t)
+        subprocess.run(["ogr2ogr", "-q", "-f", "GPKG", "-nln", "x", "-t_srs", g.crs, str(t / "s.gpkg"), str(shade50), "hotspots"], check=True)
+        subprocess.run(["gdal_rasterize", "-q", "-l", "x", "-a", "sh", "-te", *map(str, te), "-tr", "50", "50", "-ot", "Float32",
+                        "-a_nodata", "-1", "-init", "-1", str(t / "s.gpkg"), str(t / "s.tif")], check=True)
+        with rasterio.open(t / "s.tif") as r:
+            a = r.read(1)
+    a = np.where(a >= 0, a / 100.0, np.nan).reshape(g.height, 5, g.width, 5)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        sq = np.nanmean(a, axis=(1, 3)).astype("float32")
+    out = config.PROCESSED / "shade_250m.tif"
+    with rasterio.open(out, "w", driver="GTiff", width=g.width, height=g.height, count=1, dtype="float32", crs=g.crs,
+                       transform=g.transform, compress="deflate", nodata=np.nan) as d:
+        d.write(sq, 1); d.set_band_description(1, "shade")
+    print(f"250 m shade (mean of 50 m) -> {out}, {np.isfinite(sq).sum():,} squares")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) >= 3 and sys.argv[1] == "--elevation":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--points":
+        make_points(Path(sys.argv[2]))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "--shade":
+        make_shade(Path(sys.argv[2]))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "--elevation":
         make_elevation(Path(sys.argv[2]))
     else:
         print(__doc__)
