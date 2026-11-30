@@ -154,3 +154,7 @@ Tested by Real on the phone at realexis.github.io/shroomy-ux (it reads staging's
 
 ## 2026-11-30: UX merged into staging (Real). Tag before: `before-ux-merge-2026-11-30`.
 - build.py: own weather kept; the UX clean-up (rain.geojson d/t/m only, no old meta fields) applied to it.
+
+## 2026-11-30 ~12:55: WENT LIVE (Real: "GO LIVE")
+- Tags `live-before-switch-2026-11-30` (shroomy gh-pages 4e29cad, cyprus-mushroom-finder lab 65c4062). Old robot booted out + disabled.
+- Staging robot step 6 published shroomymap.cy (gh-pages 3f579cd) at 12:52; switch file `live-on` in the robot folder. Undo: GO-LIVE.md.
