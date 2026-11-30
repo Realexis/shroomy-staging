@@ -47,6 +47,9 @@ LIVE_FILES = {"meta.json": "meta.json", "cells_info.json": "cells_info.json", "c
               "cells_road.bin": "cells_road.bin.zip", "cells.pmtiles": "cells.pmtiles.zip",
               "rain.geojson": "rain.geojson", "reserves.geojson": "reserves.geojson", "views.json": "views.json"}
 INPUTS = ["rain_30d_mm", "t7_mean_c", "soil_percentile", "frost_days"]   # per square and day, x10 in cells_info.bin
+# Clean-up (Real, 30 Nov 2026, UX work): only what the site reads is published.
+RAIN_KEEP = ["d", "t", "m"]                  # rain.geojson: daily rain, temperature, soil (the replay); not r7 / r30
+OLD_META = ["clock", "water_gate", "season_share", "public_hexagon_resolution", "general_map_trees"]   # old score
 FACTORS = ["forest", "temperature", "season_altitude", "first_rain", "shade"]
 EXTRA_INPUTS = ["tree_cover_pct", "not_pine_pct", "first_rain_age_d"]
 N_DAYS = 8                   # live's days (today + 7); the score is worked out for all of them
@@ -238,7 +241,10 @@ def main():
     # ------------------------------------------------------------------ 4. write the site's data
     PUBLIC.mkdir(parents=True, exist_ok=True)
     shutil.copy(config.CONFIG_DIR / "reserves.geojson", PUBLIC / "reserves.geojson")
-    _write_geojson(PUBLIC / "rain.geojson", WX.replay_features(w), ndigits=4)   # the weather replay
+    feats = WX.replay_features(w)                                                  # the weather replay
+    for ft in feats:
+        ft["properties"] = {k: v for k, v in ft["properties"].items() if k in RAIN_KEEP}
+    _write_geojson(PUBLIC / "rain.geojson", feats, ndigits=4)
 
     # details file: same layout as live, new parts (shade kept for the 50 m map); parts only on scored squares
     parts = {"forest": np.broadcast_to(f_forest[:, None], (n, N_DAYS)), "temperature": f_temp,
@@ -300,8 +306,8 @@ def main():
     m["first_rain"] = {"mm": Cw["first_rain_mm"], "days": Cw["window_days"], "wait": Cw["wait_days"],
                        "full_from": Cw["wait_days"] + Cw["rise_days"], "full_to": Cw["full_to_day"],
                        "fade": Cw["fade_days"], "season_starts": Cw["season_starts"], "troodos": tro, **rain_src}
-    m["clock"] = {"opens": Cw["wait_days"], "closes": Cw["full_to_day"], "soak_mm": Cw["first_rain_mm"], "counted_from": None}
-    m["water_gate"] = {"enabled": False}
+    for k in OLD_META:
+        m.pop(k, None)
     m["credits"] = public_credits(config.load("sources"))
     m["history"] = hist_info
     (PUBLIC / "meta.json").write_text(json.dumps(m, indent=1))

@@ -27,22 +27,6 @@ def rain_total(precip, t, days):
     return np.nansum(precip[..., t - days + 1: t + 1], axis=-1)
 
 
-def rain_pulse(precip, t, window, min_ago, max_ago):
-    """Biggest `window`-day rain sum that lies fully between max_ago and min_ago days ago.
-
-    Returns (pulse_mm, days_ago_of_the_pulse_end).
-    """
-    best = np.full(precip.shape[:-1], -1.0)
-    best_end = np.zeros(precip.shape[:-1], "int16")
-    for end_ago in range(min_ago, max_ago - window + 2):
-        end = t - end_ago
-        s = np.nansum(precip[..., end - window + 1: end + 1], axis=-1)
-        better = s > best
-        best = np.where(better, s, best)
-        best_end = np.where(better, end_ago, best_end)
-    return np.maximum(best, 0), best_end
-
-
 # ------------------------------------------------------------------ temperature
 def mean_last(x, t, days):
     """Mean of the `days` days ending on day t (inclusive)."""
@@ -87,55 +71,3 @@ def season_factor(month: int, band, table: dict):
     lut = np.array([0.0, table["low"][m], table["mid"][m], table["high"][m]])
     return lut[np.asarray(band, int)]
 
-
-# ------------------------------------------------------------------ combine
-FACTORS = ["rain_total", "rain_pulse", "temperature", "soil_moisture", "season_altitude", "shade"]
-
-
-def combine(factors: dict, weights: dict, habitat_filter):
-    """score = habitat_filter (0/1) x weighted sum x 100   [BRIEF]"""
-    total_w = sum(weights[k] for k in FACTORS)
-    s = sum(weights[k] * np.nan_to_num(factors[k], nan=0.0) for k in FACTORS) / total_w
-    return (np.asarray(habitat_filter) > 0) * s * 100.0
-
-
-# ------------------------------------------------------------------ water gate
-def max_window_rain(precip, t, days, window):
-    """Biggest `window`-day rain sum that lies fully inside the `days` days ending on day t."""
-    best = np.zeros(precip.shape[:-1])
-    for end in range(t - days + window, t + 1):
-        best = np.maximum(best, np.nansum(precip[..., end - window + 1: end + 1], axis=-1))
-    return best
-
-
-def recent_soak(precip, t, days, window, wet_mm, full_until):
-    """The rain behind the water gate, per row (one square or one weather point).
-
-    Looks at every `window`-day rain sum that ENDS on a wet day (>= wet_mm, the same rule as
-    the mushroom clock) and at most `days` days before day t.
-      faded = biggest sum x its weight: 1 up to `full_until` days old, then a straight line
-              down to 0 at `days` days old [GUESS: the shape], so an old rain fades out over
-              10 days instead of vanishing overnight (feedback round 2, fix 2).
-      raw   = the rain behind `faded` (its unweighted sum) and age = how many days ago it
-              ended (-1 = none), so the site can name the rain that sets the gate.
-    """
-    precip = np.asarray(precip, "float64")
-    shape = precip.shape[:-1]
-    faded, raw, age_of = np.zeros(shape), np.zeros(shape), np.full(shape, -1)
-    for end in range(max(0, t - days), t + 1):
-        s = np.nansum(precip[..., max(0, end - window + 1): end + 1], axis=-1)
-        s = np.where(precip[..., end] >= wet_mm, s, 0.0)
-        age = t - end
-        wgt = 1.0 if age <= full_until else max(0.0, (days - age) / (days - full_until))
-        v = s * wgt
-        better = (v >= faded) & (s > 0)                    # ties: the newer rain
-        faded = np.where(better, v, faded)
-        raw = np.where(better, s, raw)
-        age_of = np.where(better, age, age_of)
-    return faded, raw, age_of
-
-
-def water_gate(big_rain_mm, full_at_mm):
-    """0..1: biggest 3-day rain of the last month / the soaking amount, never above 1.
-    No soaking rain = the score is cut; one soaking rain (20 mm+) = no cut."""
-    return np.clip(np.asarray(big_rain_mm, "float64") / full_at_mm, 0, 1)

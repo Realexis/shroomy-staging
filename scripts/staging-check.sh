@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # STAGING: safety and privacy check. Run before EVERY push (staging-daily.sh runs it itself).
 #   bash scripts/staging-check.sh [built site folder, default web/dist]
+#   UX=1 bash scripts/staging-check.sh <folder>   (UX TEST copy: also checks the label says UX TEST)
 # Fails (exit 1) when:
 #   - the banned-words check fails (edible / safe to eat / "mushroom map" ..., English and Greek)
 #   - a page has no noindex, no STAGING label, or not the safety line
@@ -22,6 +23,11 @@ if [ -d "$DIST" ]; then
     [ -f "$f" ] || { no "missing page $p"; continue; }
     grep -q 'name="robots" content="noindex' "$f" || no "$p: no noindex"
     grep -q 'class="staging-strip"' "$f" || no "$p: no STAGING label"
+    # UX TEST copy (UX=1): the label must say UX TEST, in the page's language.
+    if [ -n "${UX:-}" ]; then
+      case "$p" in el/*) want="UX TEST – δοκιμαστικό αντίγραφο" ;; *) want="UX TEST – test copy" ;; esac
+      grep -q "$want" "$f" || no "$p: label is not '$want'"
+    fi
   done
   grep -q "Never eat a wild mushroom based on this map, an app or an AI" "$DIST/index.html" || no "English safety line missing"
   grep -q "Ποτέ μην φάτε άγριο μανιτάρι" "$DIST/el/index.html" || no "Greek safety line missing"

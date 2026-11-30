@@ -18,6 +18,7 @@ import { applyTheme, systemTheme } from "./ui/theme";
 import { hideMapTip as hideTip, mountTips, showAt } from "./ui/tips";
 import { renderLegend } from "./ui/legend";
 import { readPatch, type Heat50 } from "./map/heat50";
+import { mountTuck } from "./ui/tuck";
 import { mountSpecies } from "./ui/species";
 import { FullMap, readUrlView, trackMapReady } from "./ui/fullmap";
 import { countAction, countPage, mountCounter } from "./count";
@@ -266,6 +267,10 @@ async function main() {
   // Keep map buttons above the bottom panel on phones.
   new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", `${sheet.offsetHeight + 8}px`))
     .observe(sheet);
+  // UX (Real, 29 Nov 2026): zooming in tucks the panel away, step by step with the zoom (ui/tuck.ts).
+  mountTuck(map, sheet, sheet.parentElement!, { firstZoom: () => startView?.zoom ?? null, enabled: () => !fullMap.on });
+  // Dev server only (never in a build): the map for the recording script (data/ux/record.mjs).
+  if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
 
   // As soon as the map style is read (not after the whole base map has arrived), so the forest
   // colours load together with the base map and show on first open.
@@ -298,6 +303,7 @@ async function main() {
   /** Open the card of the square under this point (or close the card if there is none). */
   const pick = (point: maplibregl.Point, lngLat: maplibregl.LngLat) => {
     if (panel.mode !== "conditions" || !map.getLayer("cells-fill")) return;
+    const cover = phoneCover();                       // UX: measured before the card replaces the panel's content
     const f = map.queryRenderedFeatures(point, { layers: ["cells-fill"] })[0];
     if (!f) { panel.closeCard(); return; }
     const props = f.properties as Record<string, number>;
@@ -324,10 +330,16 @@ async function main() {
         .catch(() => { failed = true; show(true); });
     } else { failed = true; show(true); }
     // Keep the tapped square in view, above the panel on phones / beside it on computers.
-    const pad = phone.matches ? { bottom: sheet.offsetHeight, top: 0, left: 0, right: 0 }
+    const pad = phone.matches ? { bottom: cover ?? sheet.offsetHeight, top: 0, left: 0, right: 0 }
       : { left: sheet.offsetWidth + 32, top: 0, bottom: 0, right: 0 };
     map.easeTo({ center: centre, padding: pad, duration: 400 });
   };
+
+  /** UX: phones, panel tucked away (ui/tuck.ts): how much of the map it still covers; null = the panel is up. */
+  function phoneCover(): number | null {
+    if (!sheet.classList.contains("tucked")) return null;
+    return Math.max(0, map.getContainer().getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
+  }
 
   /** Double tap: zoom in, centred on that exact spot. From the whole island it goes in two steps
    *  (district, then the 250 m squares): in one leap a finger a few pixels off lands kilometres away. */
@@ -335,7 +347,7 @@ async function main() {
     const z = map.getZoom();
     const target = z < DISTRICT_ZOOM - 0.25 ? DISTRICT_ZOOM
       : z < SQUARE_ZOOM - 0.25 ? SQUARE_ZOOM : Math.min(map.getMaxZoom(), z + 1);
-    const pad = phone.matches ? { bottom: sheet.offsetHeight, top: 0, left: 0, right: 0 }
+    const pad = phone.matches ? { bottom: phoneCover() ?? sheet.offsetHeight, top: 0, left: 0, right: 0 }
       : { left: sheet.offsetWidth + 32, top: 0, bottom: 0, right: 0 };
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.easeTo({ center: lngLat, zoom: target, padding: pad, duration: still ? 0 : 700 });

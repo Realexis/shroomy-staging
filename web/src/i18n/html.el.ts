@@ -32,53 +32,47 @@ const about: Pairs = [
   ["← Back", "← Πίσω"],
   ['aria-label="ShroomyMap, back to the map"', 'aria-label="ShroomyMap, πίσω στον χάρτη"'],
   ["<h1>About this map</h1>", "<h1>Σχετικά με αυτόν τον χάρτη</h1>"],
-  ["<strong>Beta.</strong> ShroomyMap is a work in progress. Things may change, and some numbers are still being checked.",
-    "<strong>Beta.</strong> Το ShroomyMap είναι έργο σε εξέλιξη. Κάποια πράγματα μπορεί να αλλάξουν, και ορισμένοι αριθμοί ελέγχονται ακόμη."],
+  ["<strong>Beta.</strong> ShroomyMap is a work in progress. Some numbers are still being checked.",
+    "<strong>Beta.</strong> Το ShroomyMap είναι έργο σε εξέλιξη. Ορισμένοι αριθμοί ελέγχονται ακόμη."],
 
+  // About rewrite (Real, 30 Nov 2026).
   ["<h2>What it shows</h2>", "<h2>Τι δείχνει</h2>"],
-  [`The map shows <b>growing conditions</b> in the forests of Cyprus, <b>today</b>.
-      It colours each forest square of 250 m from poor to very good.`,
-    "Ο χάρτης δείχνει τις <b>συνθήκες ανάπτυξης</b> στα δάση της Κύπρου, <b>σήμερα</b>. Χρωματίζει κάθε δασικό τετράγωνο 250 m ανάλογα με τις συνθήκες, από κακές έως πολύ καλές."],
-  [`It <b>never</b> shows where mushrooms are. It never tells you what a mushroom is.
-      It never says a mushroom can be eaten.`,
-    "<b>Ποτέ</b> δεν δείχνει πού υπάρχουν μανιτάρια. Ποτέ δεν σας λέει ποιο είδος είναι ένα μανιτάρι. Ποτέ δεν λέει ότι ένα μανιτάρι μπορεί να φαγωθεί."],
-  [`Double tap to zoom in. Close up, the forest shows <b>shade in 50 m squares</b>: cool slopes,
-      valley bottoms and little autumn sun. Tap a square to see its growing conditions.`,
-    "Πατήστε δύο φορές για μεγέθυνση. Σε μεγέθυνση, το δάσος δείχνει τη <b>σκιά σε τετράγωνα 50 m</b>: δροσερές πλαγιές, πυθμένες κοιλάδων και λίγος φθινοπωρινός ήλιος. Πατήστε ένα τετράγωνο για να δείτε τις συνθήκες ανάπτυξής του."],
-  ["Nature reserves are <b>closed</b> to picking. They are grey with lines and always score 0.",
-    "Τα φυσικά αποθέματα είναι <b>κλειστά</b> για συλλογή. Είναι γκρι με γραμμές και έχουν πάντα βαθμολογία 0."],
+  ["<b>Growing conditions</b> in the forests of Cyprus, <b>today</b>. Each 250 m forest square is coloured from poor to very good.",
+    "Τις <b>συνθήκες ανάπτυξης</b> στα δάση της Κύπρου, <b>σήμερα</b>. Κάθε δασικό τετράγωνο 250 m χρωματίζεται από κακές έως πολύ καλές συνθήκες."],
+  ["It <b>never</b> shows where mushrooms are, what a mushroom is, or whether it can be eaten.",
+    "<b>Ποτέ</b> δεν δείχνει πού υπάρχουν μανιτάρια, ποιο είδος είναι ένα μανιτάρι ή αν μπορεί να φαγωθεί."],
+  ["Tap a square to see why it scored what it did. Nature reserves are <b>closed</b> to picking: they're grey with lines and always score 0.",
+    "Πατήστε ένα τετράγωνο για να δείτε γιατί πήρε αυτή τη βαθμολογία. Τα φυσικά αποθέματα είναι <b>κλειστά</b> για συλλογή: είναι γκρι με γραμμές και έχουν πάντα βαθμολογία 0."],
 
-  ["<h2>How the map works</h2>", "<h2>Πώς δουλεύει ο χάρτης</h2>"],
+  ["<p>Close up, shady slopes and valleys score a bit higher.</p>",
+    "<p>Σε μεγέθυνση, οι σκιερές πλαγιές και οι κοιλάδες παίρνουν λίγο ψηλότερη βαθμολογία.</p>"],
+
+  ["<h2>How it works</h2>", "<h2>Πώς δουλεύει</h2>"],
   ["<p><b>The forest tells us where. The weather tells us when.</b></p>", "<p><b>Το δάσος μάς λέει πού. Ο καιρός μάς λέει πότε.</b></p>"],
-  [`<b>Where: the forest.</b> Squares with plenty of trees, and with pine <b>mixed</b> with oak or other trees,
-        score higher than thin or pure pine forest. Mild days count here too (best about 4–10 °C),
-        so the right height for the time of year lights up.`,
-    "<b>Πού: το δάσος.</b> Τα τετράγωνα με πολλά δέντρα, και με πεύκα <b>ανάμεικτα</b> με βελανιδιές ή άλλα δέντρα, παίρνουν ψηλότερη βαθμολογία από ένα αραιό δάσος ή ένα δάσος μόνο με πεύκα. Εδώ μετρούν και οι ήπιες μέρες (ιδανικά περίπου 4–10 °C), έτσι ξεχωρίζει το σωστό υψόμετρο για την εποχή."],
-  [`<b>When: the weather.</b> The season starts with the <b>first good autumn rain</b>: 15 mm or more in 3 days,
-        counted from 1 September. About 1 to 2 weeks later the forest switches on. It stays on for about
-        2½ months, then fades over a month. The month and the height count too.`,
-    "<b>Πότε: ο καιρός.</b> Η σεζόν αρχίζει με την <b>πρώτη καλή φθινοπωρινή βροχή</b>: 15 mm ή περισσότερο σε 3 μέρες, από την 1η Σεπτεμβρίου. Περίπου 1 έως 2 εβδομάδες μετά, το δάσος «ανάβει». Μένει έτσι για περίπου 2½ μήνες και μετά σβήνει σιγά σιγά μέσα σε έναν μήνα. Μετρούν επίσης ο μήνας και το υψόμετρο."],
-  ["In short: <b>mixed forest at the right height, switched on by the first good autumn rain.</b>",
-    "Με λίγα λόγια: <b>ανάμεικτο δάσος στο σωστό υψόμετρο, που «ανάβει» με την πρώτη καλή φθινοπωρινή βροχή.</b>"],
-  [`We tested this on past finds from 2022 to 2026 before using it. It picked the right places and weeks
-      more often than our old score. Rain, soil and shade are still shown on each square, but they no longer
-      change the score. Tap the rating word on a square to see every part.`,
-    "Δοκιμάσαμε αυτόν τον τρόπο σε παλιά ευρήματα από το 2022 έως το 2026 πριν τον χρησιμοποιήσουμε. Βρήκε τα σωστά μέρη και τις σωστές εβδομάδες πιο συχνά από την παλιά μας βαθμολογία. Η βροχή, το έδαφος και η σκιά φαίνονται ακόμη σε κάθε τετράγωνο, αλλά δεν αλλάζουν πια τη βαθμολογία. Πατήστε τη λέξη της βαθμολογίας σε ένα τετράγωνο για να δείτε κάθε μέρος."],
-  ["The <b>mushroom clock</b> gives the date of the first good autumn rain. Mushrooms usually follow 1–3 weeks later.",
-    "Το <b>ρολόι των μανιταριών</b> δίνει την ημερομηνία της πρώτης καλής φθινοπωρινής βροχής. Τα μανιτάρια βγαίνουν συνήθως 1–3 εβδομάδες αργότερα."],
+  ["<b>Where:</b> dense forest where pine is mixed with other trees, at the right height for the month.",
+    "<b>Πού:</b> πυκνό δάσος όπου τα πεύκα είναι ανάμεικτα με άλλα δέντρα, στο σωστό υψόμετρο για τον μήνα."],
+  ["<b>When:</b> the first good autumn rain (15 mm or more in 3 days) switches the season on. Mushrooms usually follow 1–3 weeks later, and the season lasts about 3 months.",
+    "<b>Πότε:</b> η πρώτη καλή φθινοπωρινή βροχή (15 mm ή περισσότερο σε 3 μέρες) ανοίγει τη σεζόν. Τα μανιτάρια βγαίνουν συνήθως 1–3 εβδομάδες αργότερα, και η σεζόν κρατά περίπου 3 μήνες."],
+  ["We tested this against real finds from past years, and it beat our old score.",
+    "Το δοκιμάσαμε σε πραγματικά ευρήματα από προηγούμενα χρόνια, και τα πήγε καλύτερα από την παλιά μας βαθμολογία."],
 
   ["<h2>Our own tree map</h2>", "<h2>Ο δικός μας χάρτης δέντρων</h2>"],
-  [`We made <b>our own tree map of Cyprus</b>. It looks at every 10 m of the island in satellite images
-      taken all through 2025. Pine, oak and other trees change in their own way through the seasons, so the
-      map can read the <b>likely mix of trees</b> in each forest: pine, oak and other broadleaf.`,
-    "Φτιάξαμε <b>τον δικό μας χάρτη δέντρων της Κύπρου</b>. Εξετάζει κάθε 10 m του νησιού σε δορυφορικές εικόνες από όλο το 2025. Τα πεύκα, οι βελανιδιές και τα άλλα δέντρα αλλάζουν με τον δικό τους τρόπο μέσα στις εποχές, έτσι ο χάρτης μπορεί να «διαβάσει» το <b>πιθανό μείγμα δέντρων</b> σε κάθε δάσος: πεύκα, βελανιδιές και άλλα πλατύφυλλα."],
-  [`It is a best guess, not a tree survey. Checked against official habitat maps, it gets the main tree group
-      right about 8 times in 10, and pine forest almost always. Golden oak growing under pine is hard to see
-      from space, so oak is often missed.`,
-    "Είναι η καλύτερη δυνατή εκτίμηση, όχι απογραφή δέντρων. Σε σύγκριση με τους επίσημους χάρτες οικοτόπων, βρίσκει σωστά την κύρια ομάδα δέντρων περίπου 8 φορές στις 10, και το πευκοδάσος σχεδόν πάντα. Η λατζιά που μεγαλώνει κάτω από τα πεύκα φαίνεται δύσκολα από το διάστημα, γι' αυτό οι βελανιδιές συχνά δεν εντοπίζονται."],
-  [`Our tree map also decides <b>which squares count as forest</b>: every 250 m square on land where trees cover
-      at least 15% of the ground, whatever the trees.`,
-    "Ο χάρτης δέντρων μας αποφασίζει επίσης <b>ποια τετράγωνα μετρούν ως δάσος</b>: κάθε τετράγωνο 250 m στη στεριά όπου τα δέντρα καλύπτουν τουλάχιστον το 15% του εδάφους, όποια κι αν είναι τα δέντρα."],
+  ["We made <b>our own tree map of Cyprus</b> from a year of satellite images. It reads the <b>likely tree mix</b> from how the forest changes through the seasons.",
+    "Φτιάξαμε <b>τον δικό μας χάρτη δέντρων της Κύπρου</b> από δορυφορικές εικόνες ενός ολόκληρου χρόνου. «Διαβάζει» το <b>πιθανό μείγμα δέντρων</b> από τον τρόπο που αλλάζει το δάσος μέσα στις εποχές."],
+  ["It's a best guess. It gets the main tree group right about 8 times in 10 and pine almost always, but it can't tell oak apart from other broadleaf trees.",
+    "Είναι η καλύτερη δυνατή εκτίμηση. Βρίσκει σωστά την κύρια ομάδα δέντρων περίπου 8 φορές στις 10 και τα πεύκα σχεδόν πάντα, αλλά δεν μπορεί να ξεχωρίσει τις βελανιδιές από τα άλλα πλατύφυλλα δέντρα."],
+
+  ["<h2>The honest limits</h2>", "<h2>Τα όρια, με ειλικρίνεια</h2>"],
+  ["<b>Conditions only.</b> A good square can still be empty.",
+    "<b>Μόνο συνθήκες.</b> Ένα καλό τετράγωνο μπορεί να είναι άδειο."],
+  ["<b>Finds follow people.</b> Our test finds sit near paths and villages, so the tests are a guide, not proof.",
+    "<b>Τα ευρήματα ακολουθούν τον κόσμο.</b> Τα ευρήματα των δοκιμών μας βρίσκονται κοντά σε μονοπάτια και χωριά, γι' αυτό οι δοκιμές είναι οδηγός, όχι απόδειξη."],
+  ["<b>Rain is coarse.</b> The weather model works in about 9 km squares, so mountain rain can differ a few km away.",
+    "<b>Η βροχή δεν είναι λεπτομερής.</b> Το μοντέλο καιρού δουλεύει με τετράγωνα περίπου 9 km, γι' αυτό η βροχή στα βουνά μπορεί να διαφέρει λίγα χιλιόμετρα πιο πέρα."],
+  ["<b>Trees change.</b> New fires or clearings can make the tree map out of date.",
+    "<b>Τα δέντρα αλλάζουν.</b> Μετά από νέες πυρκαγιές ή αποψιλώσεις, ο χάρτης δέντρων μπορεί να μην είναι πια ενημερωμένος."],
+  ["Use the map to choose <b>where and when to look</b>. Never to decide <b>what to pick</b>.",
+    "Χρησιμοποιήστε τον χάρτη για να διαλέξετε <b>πού και πότε να ψάξετε</b>. Ποτέ για να αποφασίσετε <b>τι θα μαζέψετε</b>."],
 
   ["<h2>Where the data comes from</h2>", "<h2>Από πού προέρχονται τα δεδομένα</h2>"],
   ["<b>Weather:</b> Open-Meteo, a free weather service.", "<b>Καιρός:</b> Open-Meteo, μια δωρεάν υπηρεσία καιρού."],
@@ -94,22 +88,6 @@ const about: Pairs = [
   ["<b>Public records on the mushroom cards:</b> GBIF and iNaturalist (counts and links only).",
     "<b>Δημόσιες καταγραφές στις κάρτες μανιταριών:</b> GBIF και iNaturalist (μόνο αριθμοί και σύνδεσμοι)."],
   ["Weather update used:", "Ενημέρωση καιρού που χρησιμοποιήθηκε:"],
-
-  ["<h2>The honest limits</h2>", "<h2>Τα όρια, με ειλικρίνεια</h2>"],
-  [`<b>The weather is coarse.</b> The weather model works in squares about 9 km wide. We read it every 3 km,
-        so squares next to each other on the weather replay often show the same weather. Rain in the mountains can be very different a few kilometres away.`,
-    "<b>Ο καιρός δεν είναι λεπτομερής.</b> Το μοντέλο καιρού δουλεύει με τετράγωνα πλάτους περίπου 9 km. Εμείς το διαβάζουμε ανά 3 km, γι' αυτό γειτονικά τετράγωνα στην αναδρομή καιρού συχνά δείχνουν τον ίδιο καιρό. Η βροχή στα βουνά μπορεί να είναι πολύ διαφορετική λίγα χιλιόμετρα πιο πέρα."],
-  [`<b>It shows conditions only.</b> A good square can still be empty.
-        Good conditions do not mean mushrooms are there.`,
-    "<b>Δείχνει μόνο συνθήκες.</b> Ένα καλό τετράγωνο μπορεί να είναι άδειο. Οι καλές συνθήκες δεν σημαίνουν ότι υπάρχουν μανιτάρια εκεί."],
-  [`<b>Finds follow where people walk.</b> The past finds we tested with sit near paths, villages and
-        the high Troodos, where people go. So the tests are a guide, not proof.`,
-    "<b>Τα ευρήματα ακολουθούν τα μέρη όπου περπατά ο κόσμος.</b> Τα παλιά ευρήματα με τα οποία κάναμε τις δοκιμές βρίσκονται κοντά σε μονοπάτια, χωριά και στο ψηλό Τρόοδος, εκεί όπου πηγαίνει ο κόσμος. Γι' αυτό οι δοκιμές είναι οδηγός, όχι απόδειξη."],
-  [`<b>The tree map is a best guess.</b> It often misses oak under pine, and new fires or clearings
-        can make it out of date.`,
-    "<b>Ο χάρτης δέντρων είναι εκτίμηση.</b> Συχνά δεν βλέπει τις βελανιδιές κάτω από τα πεύκα, και μετά από νέες πυρκαγιές ή αποψιλώσεις μπορεί να μην είναι πια ενημερωμένος."],
-  ["Use the map to choose <b>where and when to look</b>. Never to decide <b>what to pick</b>.",
-    "Χρησιμοποιήστε τον χάρτη για να διαλέξετε <b>πού και πότε να ψάξετε</b>. Ποτέ για να αποφασίσετε <b>τι θα μαζέψετε</b>."],
 
   ["<h2>The law in the forest</h2>", "<h2>Ο νόμος στο δάσος</h2>"],
   ["Picking is allowed in state forests without a permit, <b>but not in nature reserves</b>.",

@@ -120,9 +120,37 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
   `site.bundle` (the site as online), `private-data/` (tree map, heights, rain memory, year history), `README.md` (restore).
   Both bundles tested: they clone and open.
 
+## 2026-11-29/30: UX refinements (branch `ux`, made in the UX test copy realexis.github.io/shroomy-ux; Real: "bring back")
+Tested by Real on the phone at realexis.github.io/shroomy-ux (it reads staging's own data). Tag before: `before-ux-panel-2026-11-29`.
+- **Panel tucks away with the zoom** (`web/src/ui/tuck.ts`): whole island = as before; zooming in pushes the panel
+  down step by step until only the date + Weather replay / Mushroom cards show; map buttons ride along; soft spring
+  when the gesture ends; handle tab / drag / flick / tap brings it up (stays up while zooming until closed or back at
+  the whole island). Transforms only; "reduce motion" = fade. Zoomed in, a tapped square's card slides in from below
+  and stays down with its top two boxes (bar + rating); tap the rating or the tab for the whole card.
+- **Card order** (250 m and 50 m): rating, No rakes, Drive there + Share, trees/altitude/nearest, in season, clock.
+  No "This 50 m patch… Its 250 m square…" line. Colour key close up without "50 m patches · shade counted in";
+  phones keep the key while the card is down.
+- Computers: 🏠 sits on the left beside the colour key.
+- **About rewritten** (Real's text, EN + EL); "Where the data comes from" moved above Full credits; shade line
+  "Close up, shady slopes and valleys score a bit higher." Word check (`web/scripts/check-words.mjs`) now allows the new
+  Greek "never shows … whether it can be eaten" sentence instead of the old one.
+- **Shade kept** in the 50 m close-up (heat50, unchanged).
+- **Tree words:** card label 3 = "Broadleaf trees (likely)" / "Πλατύφυλλα δέντρα (πιθανόν)"; tips and credits make no
+  oak claims (`config/sources.yaml`). `en.ts`/`el.ts` also map the OLD credit texts to the new ones until the data is
+  rebuilt; remove those aliases after the first robot run.
+- **Clean-up:** `staging/build.py` publishes only the card's inputs (rain_30d_mm, t7_mean_c, soil_percentile,
+  frost_days + tree/first-rain extras; cells_info.bin −0.6 MB), drops meta clock / water_gate / season_share /
+  public_hexagon_resolution / general_map_trees, rain.geojson keeps only d/t/m (−24 KB). No empty
+  maplibre-gl-shared.mjs. Greek pages link ../brand and ../site.webmanifest (no el/brand copy; `staging-daily.sh`
+  excludes them). Old six-part score functions + their tests removed (58 tests pass). Unused logos and text removed.
+- Test copy only (harmless here): `VITE_UX` label, `scripts/ux-publish.sh`, `VITE_DATA_PROXY` dev proxy in vite.config.ts.
+
 ## 2026-11-30: GO-LIVE PREP (Real: do NOT switch until "go live")
 - Own weather: Open-Meteo ECMWF IFS, live's 1,159 points; first full download ~3,229 calls, then ~1,160 a day.
   Robot published 12:32 on its own weather. Past rain identical to live; today/forecast differ (later forecast run).
 - Made automatic: burned-forest outlines every Monday (`data/processed/effis_burned_areas.geojson`, used instead of the
   committed file); weather run files older than 14 days deleted.
 - Checklist, switch plan and undo: `GO-LIVE.md`. Tag before: `before-own-weather-2026-11-30`.
+
+## 2026-11-30: UX merged into staging (Real). Tag before: `before-ux-merge-2026-11-30`.
+- build.py: own weather kept; the UX clean-up (rain.geojson d/t/m only, no old meta fields) applied to it.

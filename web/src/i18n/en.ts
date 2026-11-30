@@ -24,8 +24,6 @@ export const en = {
   monthLetter: ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
   monthShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   monthLong: MONTH_LONG,
-  /** "in November" */
-  inMonth: (m: number) => `in ${MONTH_LONG[m - 1]}`,
   /** A number with a fixed count of decimals. */
   num: (v: number, digits = 1) => v.toFixed(digits),
 
@@ -75,6 +73,8 @@ export const en = {
     creditLine: "© OpenStreetMap · Credits",
     islandLabel: "Back to the whole island",
     islandTip: "Back to the whole island: zooms out to the start view.",
+    panelOpen: "Show the whole panel",
+    panelSmaller: "Make the panel smaller",
     creditTip: "Map data © OpenStreetMap contributors (ODbL). Tap for every source and licence.",
     /** Nature reserve names on the map, keyed by the name in reserves.geojson. English: as in the file. */
     reserveNames: {} as Record<string, string>,
@@ -83,7 +83,7 @@ export const en = {
   },
 
   card: {
-    trees: { 1: "Calabrian pine (likely)", 2: "Troodos black pine (likely)", 3: "Golden oak (likely)",
+    trees: { 1: "Calabrian pine (likely)", 2: "Troodos black pine (likely)", 3: "Broadleaf trees (likely)",
       4: "Other trees (likely)", 5: "Tripylos cedar zone (closed)",
       6: "Burned forest (recent fire)", 7: "Burned forest (fire since 2018)" } as Record<number, string>,
     forest: "Forest",
@@ -102,7 +102,7 @@ export const en = {
       season_altitude: "Season for the height", first_rain: "First good autumn rain",
     } as Record<string, string>,
     partTip: {
-      forest: "From our own tree map of Cyprus (2025). More trees, and pine mixed with oak or other trees, score higher than thin or pure pine forest.",
+      forest: "From our own tree map of Cyprus (2025). More trees, and pine mixed with other trees, score higher than thin or pure pine forest.",
       temperature: "Average temperature of the last 7 days, corrected for height. Best 4–10 °C. No points at 1 °C or 16 °C. Frost days take points off.",
       season_altitude: "Is it the right month for this height? High Troodos starts in September, middle heights in October, low hills in November. The season runs to April.",
       first_rain: "The season's first rain of 15 mm or more in 3 days, counted from 1 September. The forest starts to switch on 1 week later and is fully on from 2 weeks to about 11 weeks after it. Then it fades over a month.",
@@ -226,9 +226,17 @@ export const en = {
     protomapsName: "Protomaps basemap",
     protomapsCredit: "Map tiles from the Protomaps build of OpenStreetMap. © OpenStreetMap contributors (ODbL).",
     /** Notes on how a source is used, keyed by the English text in meta.json. English: as in the file. */
-    use: {} as Record<string, string>,
+    use: {
+      // Until staging's data is rebuilt with the new wording (config/sources.yaml, 30 Nov 2026): old text -> new.
+      "Tree records that help name the tree groups in our tree map (pine, oak, other). No record is shown on the map.":
+        "Tree records that help name the tree groups in our tree map. No record is shown on the map.",
+    } as Record<string, string>,
     /** Credit lines that are plain sentences (not a legal credit), keyed by the English text. */
-    credit: {} as Record<string, string>,
+    credit: {
+      // Until staging's data is rebuilt with the new wording (config/sources.yaml, 30 Nov 2026): old text -> new.
+      "Likely tree mix (pine, oak, other trees) and tree cover for every 10 m of Cyprus, read from how the forest changes through the 2025 seasons in satellite images. Used as a 250 m summary.":
+        "Likely tree mix (pine and other trees) and tree cover for every 10 m of Cyprus, read from how the forest changes through the 2025 seasons in satellite images. Used as a 250 m summary.",
+    } as Record<string, string>,
     /** Licence notes that are plain sentences (not licence names), keyed by the English text. */
     licence: {} as Record<string, string>,
   },

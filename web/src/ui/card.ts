@@ -1,6 +1,7 @@
-// The card for one tapped 250 m forest square, in Real's order (LITE-BRIEF.md):
-// 1 rating word (tap: the score breakdown), 2 mushrooms in season here, 3 place facts,
-// 4 Google Maps link, 5 the mushroom clock. Today only. Growing conditions only.
+// The card for one tapped 250 m forest square (and the same for a 50 m patch close up), in Real's order
+// (29 Nov 2026): 1 rating word (tap: the score breakdown), 2 "No rakes", 3 drive there + share location,
+// 4 place facts (trees, altitude, nearest track / road), 5 mushrooms in season here, 6 the mushroom clock.
+// Today only. Growing conditions only.
 import { SCORE_STOPS } from "../map/layers";
 import { served } from "../map/files";
 import { inSeasonHere, nameLines } from "./species";
@@ -12,12 +13,7 @@ export interface Meta {
   weather_run: string; generated_utc: string; model: string; days: DayInfo[];
   credits: { name: string; credit: string; licence: string; status: string; use: string }[];
   rain_days: string[];
-  clock: { opens: number; closes: number; soak_mm: number; later_opens?: number | null;
-    /** First day of rain the clock can see, when later than 1 September. */
-    counted_from?: string | null };
   weights: Record<string, number>;
-  /** Score x (biggest 3-day rain in the last `days` days / full_at_mm, never above 1). */
-  water_gate?: { enabled: boolean; full_at_mm: number; days: number };
   /** Lab: the 50 m heat map is on (set by main.ts when data/heat50.json fits this update). */
   heat50?: Heat50;
   /** STAGING: the forest x weather score (pipeline/shroomy/staging/build.py). */
@@ -65,7 +61,7 @@ export function words(v: number) {
 export interface CellsIndex { factors: string[]; inputs: string[]; days: number; }
 export interface CellDetail {
   factors: number[] | null;            // 0..1, in meta weight order; null = no parts stored
-  inputs: number[];                    // rain_30d_mm, pulse_mm, t7_mean_c, soil_percentile, frost_days, rain3_max_mm, gate_pct, rain3_age_d
+  inputs: number[];                    // by name, see cells_info.json "inputs" (rain_30d_mm, t7_mean_c, soil_percentile, …)
   road: [number, number];              // metres to the nearest forest track, road (-1 = none)
   access: { lat: number; lon: number } | null;   // the square's middle; null = in or by a reserve
 }
@@ -170,10 +166,8 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
   const v = patch ?? square;
   const month = Number(meta.days[day].date.slice(5, 7));
   
-  // 1. Rating word. Tap it for the score breakdown.
-  const fineNote = patch !== null
-    ? `<p class="muted small fine-note" data-tip="${C.fineTip}">${C.fineNote(patch, square!)}</p>`
-    : fine && !waiting ? `<p class="muted small fine-note">${C.fineFail}</p>` : "";
+  // 1. Rating word. Tap it for the score breakdown. (UX, Real 29 Nov 2026: no "This 50 m patch: … Its 250 m square: …"
+  // line under it any more.)
   const rating = v === null
     ? `<p class="rating-none"><b>${C.notScored}</b></p>`
     : waiting ? `<p class="rating-none"><b>${C.working}</b></p>`
@@ -185,7 +179,7 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
         <span class="rating-more" aria-hidden="true">${c.open ? "▴" : "▾"}</span></button>
       <div class="why" id="why" ${c.open ? "" : "hidden"}>
         <p class="muted small">${C.whyFxW}${patch !== null ? C.whyWhole : ""}</p>
-        ${breakdown(d, meta, day, meta.cells)}</div>${fineNote}`;
+        ${breakdown(d, meta, day, meta.cells)}</div>`;
 
   // 2. Mushrooms in season here (this square's trees and altitude, this month): photo and name.
   const sp = inSeasonHere(Number(p.tree), Number(p.band), month);
@@ -232,9 +226,10 @@ export function cardHTML(c: CardInput, meta: Meta, day: number): string {
   const what = c.closeUp && meta.heat50 ? C.whatPatch : C.whatSquare;
   return `<div class="card-bar"><span class="muted small">${what}</span>
       <button type="button" class="card-x" data-card-close aria-label="${C.closeCard}" data-tip="${C.closeCardTip}">✕</button></div>
-    ${rating}${season}${facts}${maps}${clock}
-    ${c.failed ? `<p class="muted small">${C.failed}</p>` : ""}
-    <p class="no-rakes" data-tip="${RAKES_TIP}">${C.noRakes}</p>`;
+    ${rating}
+    <p class="no-rakes" data-tip="${RAKES_TIP}">${C.noRakes}</p>
+    ${maps}${facts}${season}${clock}
+    ${c.failed ? `<p class="muted small">${C.failed}</p>` : ""}`;
 }
 
 // ---------------------------------------------------------------- "Share location" (as in V5)
