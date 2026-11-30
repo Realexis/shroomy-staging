@@ -1,6 +1,20 @@
 # GO-LIVE PLAN: staging replaces the live site (shroomymap.cy)
 
-**Status (30 Nov 2026): ready, NOT done. Nothing changes on live until Real says "go live".**
+**Status: LIVE since 30 Nov 2026 ~12:55 (Real: "GO LIVE").** What was done:
+- Tags `live-before-switch-2026-11-30`: `Realexis/shroomy` gh-pages `4e29cad` (the old site) and
+  `Realexis/cyprus-mushroom-finder` lab `65c4062` (the old code).
+- Old robot stopped AND disabled (so a restart does not bring it back):
+  `launchctl bootout gui/$(id -u)/local.shroomy.lab-daily` + `launchctl disable gui/$(id -u)/local.shroomy.lab-daily`.
+- Staging robot step 6 (`scripts/staging-daily.sh`, `publish_live`) publishes the live build; it runs only while the
+  switch file `~/Library/Application Support/shroomy-staging-robot/live-on` exists.
+
+### UNDO NOW (about 5 minutes)
+1. `rm "$HOME/Library/Application Support/shroomy-staging-robot/live-on"` (staging robot stops publishing live).
+2. Old site back as a new commit (no force-push):
+   `cd "$HOME/Library/Application Support/shroomy-staging-robot/repo/data/staging/live-site" && git fetch -q origin gh-pages --tags && git reset -q --hard origin/gh-pages && git rm -rq . && git checkout live-before-switch-2026-11-30 -- . && git commit -qm "Back to the old site" && git push -q origin HEAD:gh-pages`
+3. Old robot back: `launchctl enable gui/$(id -u)/local.shroomy.lab-daily && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.shroomy.lab-daily.plist`
+   (its next run, or `FORCE=1 bash "$HOME/Library/Application Support/shroomy-lab-robot/repo/scripts/lab-daily.sh"`, updates live as before).
+
 
 ## 1. Own weather (done)
 - Staging downloads its own weather: Open-Meteo, ECMWF IFS, the same 1,159 points as live (made from live's land mask).
