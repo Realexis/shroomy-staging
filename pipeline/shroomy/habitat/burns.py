@@ -26,6 +26,13 @@ from .. import config, shelf
 from ..grid import habitat_grid
 
 FILE = config.CONFIG_DIR / "effis_burned_areas.geojson"
+# STAGING (go-live): the robot refreshes the fires every Monday into this file (data/, not git); when it exists
+# it is used instead of the committed one. A download that finds fewer fires than the committed file is not kept.
+FRESH = config.PROCESSED / "effis_burned_areas.geojson"
+
+
+def current_file():
+    return FRESH if FRESH.exists() else FILE
 WFS = "https://maps.effis.emergency.copernicus.eu/effis"
 BBOX = "34.4,32.2,35.8,34.7,EPSG:4326"            # Cyprus, lat/lon order (WFS 1.1.0)
 HEADERS = {"User-Agent": "cyprus-mushroom-finder/0.1 (non-commercial, static site)"}
@@ -65,11 +72,15 @@ def fetch():
                         "geometry": _round(f["geometry"])})
         print(f" - {y}: {len(out) - n0} fires")
     out.sort(key=lambda f: f["properties"]["date"])
-    FILE.write_text(json.dumps({"type": "FeatureCollection",
+    base = len(json.loads(FILE.read_text())["features"]) if FILE.exists() else 0
+    if len(out) < base:
+        raise SystemExit(f"only {len(out)} fires downloaded, the saved file has {base}: kept the saved file")
+    FRESH.parent.mkdir(parents=True, exist_ok=True)
+    FRESH.write_text(json.dumps({"type": "FeatureCollection",
                                 "source": "EFFIS burnt areas (modis.ba.poly), Copernicus EMS",
                                 "downloaded": date.today().isoformat(), "features": out},
                                separators=(",", ":")))
-    print(f"{len(out)} fires since {c['since_year']} -> {FILE}")
+    print(f"{len(out)} fires since {c['since_year']} -> {FRESH}")
 
 
 def _round(geom, nd=5):
@@ -83,13 +94,14 @@ def burned_layer():
     """Per 250 m square: (share burned by fires since since_year, date of the latest fire as a
     day number, 0 = none). Computed on a 25 m grid inside each square."""
     g = habitat_grid()
-    if not FILE.exists():
+    src = current_file()
+    if not src.exists():
         return np.zeros((g.height, g.width), "float32"), np.zeros((g.height, g.width), "int32")
     fine = g.at(25)
     k = int(round(g.res / fine.res))
     to_xy = Transformer.from_crs("EPSG:4326", g.crs, always_xy=True)
     shapes = []
-    for f in json.loads(FILE.read_text())["features"]:           # oldest first, so newer fires win
+    for f in json.loads(src.read_text())["features"]:            # oldest first, so newer fires win
         geom = f["geometry"]
         shapes.append((_project(geom, lambda lo, la: to_xy.transform(lo, la)),   # GeoJSON: lon, lat
                        date.fromisoformat(f["properties"]["date"]).toordinal()))

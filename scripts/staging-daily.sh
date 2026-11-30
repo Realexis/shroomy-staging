@@ -68,6 +68,15 @@ if [ -f "$ROOT/data/processed/weather/run_$TODAY.npz" ] && [ -z "${REFETCH:-}" ]
 else
   (cd "$ROOT/pipeline" && uv run python -m shroomy.daily) || fail "weather download failed (Open-Meteo down?)"
 fi
+# Tidy: keep the last 14 days of downloaded weather runs (history.npz and the rain memory keep everything needed).
+find "$ROOT/data/processed/weather" -maxdepth 1 \( -name 'run_*.npz' -o -name 'fetch_*.npz' \) -mtime +14 -delete 2>/dev/null || true
+# Burned forest: download the EFFIS fire outlines again once a week (Mondays, or when never done). Not fatal:
+# if EFFIS is down, yesterday's file stays in use.
+FIRES="$ROOT/data/processed/effis_burned_areas.geojson"
+if [ "$(TZ=Asia/Nicosia date +%u)" = 1 ] && [ -z "$(find "$FIRES" -mtime -2 2>/dev/null)" ] || [ ! -f "$FIRES" ]; then
+  (cd "$ROOT/pipeline" && uv run python -m shroomy.habitat.burns) && say "burned forest outlines refreshed" \
+    || say "⚠ burned forest download failed, using the saved outlines"
+fi
 # 2. data
 (cd "$ROOT/pipeline" && uv run python -m shroomy.staging.build) || fail "staging build step failed"
 # The 50 m close-up is a nice-to-have: if it fails (e.g. the disk is full), publish without it. The site then shows the
