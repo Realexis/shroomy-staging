@@ -8,9 +8,14 @@
 # 4. scripts/staging-check.sh: banned words, noindex, label, safety line, no CNAME, no finds.
 # 5. Publish the build to branch gh-pages of Realexis/shroomy-staging (never a force-push).
 #
+# 6. LIVE (Real, 30 Nov 2026: "GO LIVE"): only while the switch file $ROBOT/live-on exists and only from the
+#    robot's copy: the same data built again WITHOUT the staging label / noindex / counter-off, WITH the domain file
+#    CNAME = shroomymap.cy, checked in live mode, then a normal push (never force) to Realexis/shroomy gh-pages.
+#    Undo: delete the switch file (see GO-LIVE.md).
+#
 # Stops without publishing if the weather download or any step fails (a later run tries again).
 # Once today is published, later runs stop at once (FORCE=1 publishes again).
-# It never writes to the live repos (Realexis/shroomy, cyprus-mushroom-finder) or the lab.
+# It never writes to cyprus-mushroom-finder or the lab, and to Realexis/shroomy only in step 6.
 set -euo pipefail
 export PATH="$HOME/Library/pnpm/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 main() {
@@ -21,6 +26,11 @@ ROBOT="$HOME/Library/Application Support/shroomy-staging-robot"
 SITE_REPO=https://github.com/Realexis/shroomy-staging.git
 SITE=https://realexis.github.io/shroomy-staging/
 TODAY=$(TZ=Asia/Nicosia date +%F)
+# LIVE: the second and last allowed push address, used only by step 6 (publish_live).
+LIVE_REPO=https://github.com/Realexis/shroomy.git
+LIVE_SITE=https://shroomymap.cy/
+LIVE_SWITCH="$ROBOT/live-on"
+live_on() { [ -f "$LIVE_SWITCH" ] && case "$ROOT" in "$ROBOT"/*) true ;; *) false ;; esac; }
 mkdir -p "$WORK"
 say() { echo "$(date '+%F %T') $*"; }
 fail() { say "✗ $*"; osascript -e "display notification \"$*\" with title \"Shroomy STAGING update failed\"" >/dev/null 2>&1 || true; exit 1; }
@@ -30,9 +40,10 @@ fail() { say "✗ $*"; osascript -e "display notification \"$*\" with title \"Sh
 case "$ROOT" in "$ROBOT"/*) ;; *) [ -n "${MANUAL:-}" ] || fail "run the robot's copy ($ROBOT/repo), or set MANUAL=1" ;; esac
 
 # Push guard: this copy's code must come from the staging repo, and the site clone must point at it.
-only_staging() {   # $1 = a git folder; fails unless EVERY push address is the staging repo
+only_staging() { only_repo "$1" "$SITE_REPO"; }
+only_repo() {   # $1 = a git folder, $2 = the one allowed address; fails unless EVERY push address is $2
   local urls; urls=$(git -C "$1" remote -v | awk '{print $2}' | sort -u)
-  [ "$urls" = "$SITE_REPO" ] || fail "push guard: $1 points at '$urls', not $SITE_REPO. Stopped."
+  [ "$urls" = "$2" ] || fail "push guard: $1 points at '$urls', not $2. Stopped."
 }
 only_staging "$ROOT"
 
@@ -41,7 +52,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +120 2>/dev/null)" ]; then rm -rf "$LOCK"; mkdir "$LOCK"; else say "another run is busy"; exit 0; fi
 fi
 trap 'rm -rf "$LOCK"' EXIT
-if [ -z "${FORCE:-}" ] && [ "$(cat "$WORK/last_ok" 2>/dev/null)" = "$TODAY" ]; then say "already published for $TODAY"; exit 0; fi
+if [ -z "${FORCE:-}" ] && [ "$(cat "$WORK/last_ok" 2>/dev/null)" = "$TODAY" ] \
+   && { ! live_on || [ "$(cat "$WORK/last_ok_live" 2>/dev/null)" = "$TODAY" ]; }; then say "already published for $TODAY"; exit 0; fi
 say "▶ Shroomy STAGING update for $TODAY"
 
 # Newest saved code from the staging repo (branch main). If GitHub can't be reached, use the code already here.
@@ -140,8 +152,54 @@ for try in 1 2 3; do
   sleep 20
 done
 echo "$TODAY" > "$WORK/last_ok"
+say "✓ done: $SITE"
+
+# 6. LIVE site (shroomymap.cy), only while the switch file exists
+if live_on; then
+  publish_live
+else
+  say "live step is off (no $LIVE_SWITCH)"
+fi
 # The finished build is no longer needed (Real: save disk); the next run makes it again.
 rm -rf "$DIST" "$EL"
-say "✓ done: $SITE"
+}
+
+publish_live() {
+  say "▶ LIVE build for $LIVE_SITE"
+  cd "$ROOT"
+  # the same data, built without the staging flags; the visit counter is on (no VITE_COUNTER), search engines welcome
+  (unset VITE_STAGING VITE_NOINDEX VITE_COUNTER VITE_UX; export VITE_SITE_URL="$LIVE_SITE"; cd "$ROOT/web" &&
+    VITE_LANG=el VITE_OTHER_LANG_URL=../ VITE_FILES_BASE=../ npm run build >"$WORK/build-live-el.log" 2>&1) \
+    || { tail -30 "$WORK/build-live-el.log"; fail "LIVE site build failed (Greek)"; }
+  rm -rf "$EL"; mkdir -p "$EL"
+  rsync -a --exclude=data --exclude=tiles --exclude=vendor --exclude=brand --exclude=site.webmanifest --exclude=CNAME "$DIST/" "$EL/"
+  (unset VITE_STAGING VITE_NOINDEX VITE_COUNTER VITE_UX; export VITE_SITE_URL="$LIVE_SITE"; cd "$ROOT/web" &&
+    VITE_OTHER_LANG_URL=el/ npm run build >"$WORK/build-live.log" 2>&1) \
+    || { tail -30 "$WORK/build-live.log"; fail "LIVE site build failed"; }
+  rsync -a "$EL/" "$DIST/el/"
+  rm -f "$DIST/tiles/shade50.pmtiles" "$DIST/tiles/shade50.pmtiles.zip"
+  echo "shroomymap.cy" > "$DIST/CNAME"
+  LIVE=1 bash "$ROOT/scripts/staging-check.sh" "$DIST" || fail "LIVE check failed: live not updated"
+
+  local LC="$WORK/live-site"
+  if [ ! -d "$LC/.git" ]; then rm -rf "$LC"; git clone -q --filter=blob:none --branch gh-pages "$LIVE_REPO" "$LC"; fi
+  only_repo "$LC" "$LIVE_REPO"
+  cd "$LC"
+  for try in 1 2 3; do
+    git fetch -q origin gh-pages
+    git reset -q --hard origin/gh-pages          # local copy only: start from what is online now
+    rsync -a --delete --exclude=.git --exclude=.nojekyll --exclude=README.md "$DIST/" ./
+    [ "$(cat CNAME 2>/dev/null)" = "shroomymap.cy" ] || fail "LIVE: domain file missing, not publishing"
+    git add -A
+    if git diff --cached --name-only | grep -i "private\|finds\|static_key" | grep -q .; then fail "LIVE: private files staged, not publishing"; fi
+    if git diff --cached --quiet; then say "live: nothing new to publish"; break; fi
+    only_repo "$LC" "$LIVE_REPO"
+    git "${WHO[@]}" commit -q -m "Shroomy: daily update $TODAY"
+    if git push -q "$LIVE_REPO" HEAD:gh-pages; then say "✓ LIVE published"; break; fi      # never --force
+    [ "$try" = 3 ] && fail "could not push to the live site"
+    say "live push refused, trying again"; sleep 20
+  done
+  echo "$TODAY" > "$WORK/last_ok_live"
+  say "✓ done: $LIVE_SITE"
 }
 main "$@"

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # STAGING: safety and privacy check. Run before EVERY push (staging-daily.sh runs it itself).
 #   bash scripts/staging-check.sh [built site folder, default web/dist]
+#   LIVE=1 bash scripts/staging-check.sh <folder>   (the LIVE build for shroomymap.cy, since 30 Nov 2026: NO noindex,
+#        NO label, the domain file CNAME = shroomymap.cy, the visit counter on; everything else the same)
 #   UX=1 bash scripts/staging-check.sh <folder>   (UX TEST copy: also checks the label says UX TEST)
 # Fails (exit 1) when:
 #   - the banned-words check fails (edible / safe to eat / "mushroom map" ..., English and Greek)
@@ -17,12 +19,23 @@ no() { echo "✗ $*"; bad=1; }
 (cd "$ROOT/web" && node scripts/check-words.mjs) || no "banned words"
 
 if [ -d "$DIST" ]; then
-  [ -e "$DIST/CNAME" ] && no "CNAME in the build"
+  if [ -n "${LIVE:-}" ]; then
+    [ "$(cat "$DIST/CNAME" 2>/dev/null)" = "shroomymap.cy" ] || no "LIVE: CNAME is not shroomymap.cy"
+    grep -rqs "goatcounter.com/count" "$DIST/assets" || no "LIVE: visit counter missing"
+  else
+    [ -e "$DIST/CNAME" ] && no "CNAME in the build"
+  fi
   for p in index.html about.html el/index.html el/about.html; do
     f="$DIST/$p"
     [ -f "$f" ] || { no "missing page $p"; continue; }
-    grep -q 'name="robots" content="noindex' "$f" || no "$p: no noindex"
-    grep -q 'class="staging-strip"' "$f" || no "$p: no STAGING label"
+    if [ -n "${LIVE:-}" ]; then
+      grep -q 'name="robots" content="noindex' "$f" && no "LIVE $p: has noindex"
+      grep -q 'class="staging-strip"' "$f" && no "LIVE $p: has the STAGING label"
+      case "$p" in *index.html) grep -q 'https://shroomymap.cy/' "$f" || no "LIVE $p: share picture not on shroomymap.cy" ;; esac
+    else
+      grep -q 'name="robots" content="noindex' "$f" || no "$p: no noindex"
+      grep -q 'class="staging-strip"' "$f" || no "$p: no STAGING label"
+    fi
     # UX TEST copy (UX=1): the label must say UX TEST, in the page's language.
     if [ -n "${UX:-}" ]; then
       case "$p" in el/*) want="UX TEST – δοκιμαστικό αντίγραφο" ;; *) want="UX TEST – test copy" ;; esac
