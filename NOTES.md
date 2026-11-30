@@ -119,3 +119,10 @@ Folder rule: work only inside `~/Desktop/WORK/Claude_Code`; the one exception is
 - Local backup (81 MB): `~/Desktop/WORK/Claude_Code/backups/shroomy-staging-2026-11-29/` = `code.bundle` (main + tags),
   `site.bundle` (the site as online), `private-data/` (tree map, heights, rain memory, year history), `README.md` (restore).
   Both bundles tested: they clone and open.
+
+## 2026-11-30: GO-LIVE PREP (Real: do NOT switch until "go live")
+- Own weather: Open-Meteo ECMWF IFS, live's 1,159 points; first full download ~3,229 calls, then ~1,160 a day.
+  Robot published 12:32 on its own weather. Past rain identical to live; today/forecast differ (later forecast run).
+- Made automatic: burned-forest outlines every Monday (`data/processed/effis_burned_areas.geojson`, used instead of the
+  committed file); weather run files older than 14 days deleted.
+- Checklist, switch plan and undo: `GO-LIVE.md`. Tag before: `before-own-weather-2026-11-30`.

@@ -58,17 +58,9 @@ A manual run from this folder needs `MANUAL=1`.
 Private (never in git): `data/` (tree map, rain memory, live's downloaded files, pictures), `web/public/data|tiles`.
 
 ## Before going live
-**Before going live: switch weather from live's files to our own download.**
-Staging now borrows live's weather each morning (`pipeline/shroomy/staging/build.py` reads shroomymap.cy/data).
-When staging becomes the live site it must run on its own. Kept for that (do not delete):
-- weather download: `pipeline/shroomy/daily.py`, `weather/` (fetch, history, points, openmeteo), `shelf.py`,
-  `config/weather.yaml` (call budget). `daily.py` makes `data/processed/weather/run_<day>.npz`; `staging/build.py`
-  then has to read the temperature, frost days and rain from that run instead of live's files.
-- rain memory: `staging/rain.py` (+ `data/staging/rain_live.npz`, `backfill_rain.npz`).
-- source downloads and exports the site needs: `habitat/fetch.py` (reserves, heights…), `habitat/burns.py`,
-  `export/roads.py` (track / road distances on the card), `export/shade50.py` + `habitat/terrain.py` +
-  `export/hotspots.py` (50 m shade for the 50 m map), `export/terrain.py` (terrain tiles), `export/species.py`.
-- nature reserves: staging uses live's `data/reserves.geojson`; keep a copy of our own before going live.
+**Done 30 Nov 2026: staging runs on its own weather** (`shroomy.daily` download -> `staging/weather.py` -> `build.py`),
+its own reserves copy (`config/reserves.geojson`) and its own rain memory and year history. The switch plan, checklist
+and undo are in `GO-LIVE.md`. Compare with live: `cd pipeline && uv run python ../scripts/staging-vs-live.py`.
 
 ## Cleanup (29 Nov 2026)
 Removed (tag `staging-before-cleanup-run` has everything): the old six-part score (`score/today.py`, `clock.py`,
