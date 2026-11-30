@@ -19,8 +19,8 @@ const BANNED_EL = [
   /(βρειτε|βρεισ|βρεσ|βρισκετε) [α-ω ]+ εδω/, // find … here
   /χαρτ[α-ω]* (των |με )?μανιταρι/,                     // mushroom map
 ];
-// The one sentence that may use "can be eaten": the About page saying the site NEVER says so.
-const ALLOWED_EL = [/ποτε δεν λεει οτι ενα μανιταρι μπορει να φαγωθει/];
+// The one sentence that may use "can be eaten": the About page saying the site NEVER shows it (About rewrite, 30 Nov 2026).
+const ALLOWED_EL = [/ποτε(<\/b>)? δεν δειχνει που υπαρχουν μανιταρια, ποιο ειδοσ ειναι ενα μανιταρι η αν μπορει να φαγωθει/];
 const plainEl = (line) => line.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ");
 
 const EXT = new Set([".ts", ".html", ".css", ".json", ".geojson", ".mjs"]);

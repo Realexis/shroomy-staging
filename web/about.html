@@ -30,67 +30,31 @@
 
   <main class="page">
     <h1>About this map</h1>
-    <p><strong>Beta.</strong> ShroomyMap is a work in progress. Things may change, and some numbers are still being checked.</p>
+    <p><strong>Beta.</strong> ShroomyMap is a work in progress. Some numbers are still being checked.</p>
 
     <h2>What it shows</h2>
-    <p>The map shows <b>growing conditions</b> in the forests of Cyprus, <b>today</b>.
-      It colours each forest square of 250 m from poor to very good.</p>
-    <p>It <b>never</b> shows where mushrooms are. It never tells you what a mushroom is.
-      It never says a mushroom can be eaten.</p>
-    <p>Double tap to zoom in. Close up, the forest shows <b>shade in 50 m squares</b>: cool slopes,
-      valley bottoms and little autumn sun. Tap a square to see its growing conditions.</p>
-    <p>Nature reserves are <b>closed</b> to picking. They are grey with lines and always score 0.</p>
+    <p><b>Growing conditions</b> in the forests of Cyprus, <b>today</b>. Each 250 m forest square is coloured from poor to very good.</p>
+    <p>It <b>never</b> shows where mushrooms are, what a mushroom is, or whether it can be eaten.</p>
+    <p>Tap a square to see why it scored what it did. Nature reserves are <b>closed</b> to picking: they're grey with lines and always score 0.</p>
 
-    <h2>How the map works</h2>
+    <h2>How it works</h2>
     <p><b>The forest tells us where. The weather tells us when.</b></p>
     <ul>
-      <li><b>Where: the forest.</b> Squares with plenty of trees, and with pine <b>mixed</b> with oak or other trees,
-        score higher than thin or pure pine forest. Mild days count here too (best about 4–10 °C),
-        so the right height for the time of year lights up.</li>
-      <li><b>When: the weather.</b> The season starts with the <b>first good autumn rain</b>: 15 mm or more in 3 days,
-        counted from 1 September. About 1 to 2 weeks later the forest switches on. It stays on for about
-        2½ months, then fades over a month. The month and the height count too.</li>
+      <li><b>Where:</b> dense forest where pine is mixed with other trees and shrubs, at the right height for the month.</li>
+      <li><b>When:</b> the first good autumn rain (15 mm or more in 3 days) switches the season on. Mushrooms usually follow 1–3 weeks later, and the season lasts about 3 months.</li>
     </ul>
-    <p>In short: <b>mixed forest at the right height, switched on by the first good autumn rain.</b></p>
-    <p>We tested this on past finds from 2022 to 2026 before using it. It picked the right places and weeks
-      more often than our old score. Rain, soil and shade are still shown on each square, but they no longer
-      change the score. Tap the rating word on a square to see every part.</p>
-    <p>The <b>mushroom clock</b> gives the date of the first good autumn rain. Mushrooms usually follow 1–3 weeks later.</p>
+    <p>We tested this against real finds from past years, and it beat our old score.</p>
 
     <h2>Our own tree map</h2>
-    <p>We made <b>our own tree map of Cyprus</b>. It looks at every 10 m of the island in satellite images
-      taken all through 2025. Pine, oak and other trees change in their own way through the seasons, so the
-      map can read the <b>likely mix of trees</b> in each forest: pine, oak and other broadleaf.</p>
-    <p>It is a best guess, not a tree survey. Checked against official habitat maps, it gets the main tree group
-      right about 8 times in 10, and pine forest almost always. Golden oak growing under pine is hard to see
-      from space, so oak is often missed.</p>
-    <p>Our tree map also decides <b>which squares count as forest</b>: every 250 m square on land where trees cover
-      at least 15% of the ground, whatever the trees.</p>
-
-    <h2>Where the data comes from</h2>
-    <ul>
-      <li><b>Weather:</b> Open-Meteo, a free weather service.</li>
-      <li><b>Forest squares, tree mix and tree cover:</b> our own tree map (2025), made from Copernicus Sentinel-2
-        satellite images, Copernicus land maps of 2024, Meta and WRI tree-height maps, and public GBIF tree records.</li>
-      <li><b>Heights and slopes:</b> the Copernicus height map of Europe.</li>
-      <li><b>Burned forest:</b> EFFIS satellite fire maps, since 2018.</li>
-      <li><b>Nature reserves:</b> the European list of protected areas (EEA).</li>
-      <li><b>Roads, tracks and the base map:</b> OpenStreetMap.</li>
-      <li><b>Mushroom photos:</b> iNaturalist. Each photo shows its author and licence.</li>
-      <li><b>Public records on the mushroom cards:</b> GBIF and iNaturalist (counts and links only).</li>
-    </ul>
-    <p class="tag">Weather update used: <span id="run">…</span></p>
+    <p>We made <b>our own tree map of Cyprus</b> from a year of satellite images. It reads the <b>likely tree mix</b> from how the forest changes through the seasons.</p>
+    <p>It's a best guess. It gets the main tree group right about 8 times in 10 and pine almost always, but it can't tell oak apart from other broadleaf trees.</p>
 
     <h2>The honest limits</h2>
     <ul>
-      <li><b>It shows conditions only.</b> A good square can still be empty.
-        Good conditions do not mean mushrooms are there.</li>
-      <li><b>Finds follow where people walk.</b> The past finds we tested with sit near paths, villages and
-        the high Troodos, where people go. So the tests are a guide, not proof.</li>
-      <li><b>The weather is coarse.</b> The weather model works in squares about 9 km wide. We read it every 3 km,
-        so squares next to each other on the weather replay often show the same weather. Rain in the mountains can be very different a few kilometres away.</li>
-      <li><b>The tree map is a best guess.</b> It often misses oak under pine, and new fires or clearings
-        can make it out of date.</li>
+      <li><b>Conditions only.</b> A good square can still be empty.</li>
+      <li><b>Finds follow people.</b> Our test finds sit near paths and villages, so the tests are a guide, not proof.</li>
+      <li><b>Rain is coarse.</b> The weather model works in about 9 km squares, so mountain rain can differ a few km away.</li>
+      <li><b>Trees change.</b> New fires or clearings can make the tree map out of date.</li>
     </ul>
     <p>Use the map to choose <b>where and when to look</b>. Never to decide <b>what to pick</b>.</p>
 
@@ -117,6 +81,20 @@
       </ul>
       <p class="tag">The counter is <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. It does not keep your IP address.</p>
     </section>
+
+    <h2>Where the data comes from</h2>
+    <ul>
+      <li><b>Weather:</b> Open-Meteo, a free weather service.</li>
+      <li><b>Forest squares, tree mix and tree cover:</b> our own tree map (2025), made from Copernicus Sentinel-2
+        satellite images, Copernicus land maps of 2024, Meta and WRI tree-height maps, and public GBIF tree records.</li>
+      <li><b>Heights and slopes:</b> the Copernicus height map of Europe.</li>
+      <li><b>Burned forest:</b> EFFIS satellite fire maps, since 2018.</li>
+      <li><b>Nature reserves:</b> the European list of protected areas (EEA).</li>
+      <li><b>Roads, tracks and the base map:</b> OpenStreetMap.</li>
+      <li><b>Mushroom photos:</b> iNaturalist. Each photo shows its author and licence.</li>
+      <li><b>Public records on the mushroom cards:</b> GBIF and iNaturalist (counts and links only).</li>
+    </ul>
+    <p class="tag">Weather update used: <span id="run">…</span></p>
 
     <h2 id="full-credits">Full credits and licences</h2>
     <details>
