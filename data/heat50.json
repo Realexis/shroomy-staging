@@ -1,6 +1,6 @@
 {
- "weather_run": "2026-12-01",
- "generated_utc": "2026-12-01T05:52+00:00",
+ "weather_run": "2026-12-02",
+ "generated_utc": "2026-12-02T19:11+00:00",
  "day": 0,
  "shade_strength": 1.0,
  "rule": "patch score = square score x (1 + shade_strength x (patch shade - square shade) / 100), kept in 0-100",
