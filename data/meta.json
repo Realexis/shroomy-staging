@@ -1,0 +1,269 @@
+{
+ "generated_utc": "2026-12-07T08:05+00:00",
+ "weather_run": "2026-12-07",
+ "model": "ecmwf_ifs",
+ "weather_source": "own: Open-Meteo, same model and points as live",
+ "rain_days": [
+  "2026-11-08",
+  "2026-11-09",
+  "2026-11-10",
+  "2026-11-11",
+  "2026-11-12",
+  "2026-11-13",
+  "2026-11-14",
+  "2026-11-15",
+  "2026-11-16",
+  "2026-11-17",
+  "2026-11-18",
+  "2026-11-19",
+  "2026-11-20",
+  "2026-11-21",
+  "2026-11-22",
+  "2026-11-23",
+  "2026-11-24",
+  "2026-11-25",
+  "2026-11-26",
+  "2026-11-27",
+  "2026-11-28",
+  "2026-11-29",
+  "2026-11-30",
+  "2026-12-01",
+  "2026-12-02",
+  "2026-12-03",
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14"
+ ],
+ "safety": "Conditions only. Never eat a wild mushroom based on this map, an app or an AI.",
+ "staging": true,
+ "days": [
+  {
+   "offset": 0,
+   "date": "2026-12-07",
+   "confidence": "high"
+  },
+  {
+   "offset": 1,
+   "date": "2026-12-08",
+   "confidence": "high"
+  }
+ ],
+ "weights": {
+  "forest": 0.6667,
+  "temperature": 0.3333,
+  "season_altitude": 0.5,
+  "first_rain": 0.5,
+  "shade": 0.0
+ },
+ "score": {
+  "name": "forest x weather",
+  "formula": "100 x WHERE x (0.5 + 0.5 x WHEN)",
+  "where_parts": [
+   "forest",
+   "temperature"
+  ],
+  "when_parts": [
+   "season_altitude",
+   "first_rain"
+  ],
+  "where_weights": {
+   "temperature": 0.25,
+   "tree_cover": 0.1,
+   "mixed": 0.4
+  },
+  "tree_cover_ramp": [
+   0.1,
+   0.6
+  ],
+  "mixed_ramp": [
+   0.0,
+   0.4
+  ],
+  "temperature_band": [
+   1,
+   4,
+   10,
+   16
+  ],
+  "trees": "Canopy Atlas tree mix 2025 (10 m, Sentinel-2)"
+ },
+ "first_rain": {
+  "mm": 15,
+  "days": 3,
+  "wait": 7,
+  "full_from": 14,
+  "full_to": 75,
+  "fade": 30,
+  "season_starts": "09-01",
+  "troodos": {
+   "date": "2026-10-01",
+   "squares": 3578,
+   "share_with_rain": 1.0
+  },
+  "backfill_until": "2026-10-30",
+  "live_from": "2026-10-31",
+  "counted_from": "2026-09-01"
+ },
+ "credits": [
+  {
+   "name": "Copernicus DEM GLO-30",
+   "credit": "\u00a9 DLR e.V. 2010-2014 and \u00a9 Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+   "licence": "Copernicus DEM licence (free, attribution required)",
+   "status": "verified",
+   "use": ""
+  },
+  {
+   "name": "EEA Nationally designated areas (NatDA) v24 \u2014 Cyprus code CY04 \"Nature reserve\"",
+   "credit": "Nationally designated areas (NatDA) v24 \u00a9 European Environment Agency (EEA), CC BY 4.0",
+   "licence": "CC BY 4.0",
+   "status": "verified",
+   "use": ""
+  },
+  {
+   "name": "Natura 2000 sites (EEA)",
+   "credit": "Natura 2000 \u00a9 European Environment Agency (EEA)",
+   "licence": "CC BY 4.0",
+   "status": "to_verify",
+   "use": ""
+  },
+  {
+   "name": "Open-Meteo Forecast API",
+   "credit": "Weather data by Open-Meteo.com (CC BY 4.0)",
+   "licence": "CC BY 4.0 (non-commercial free tier)",
+   "status": "verified",
+   "use": ""
+  },
+  {
+   "name": "OpenStreetMap (Geofabrik Cyprus extract, Protomaps build)",
+   "credit": "\u00a9 OpenStreetMap contributors",
+   "licence": "ODbL 1.0",
+   "status": "verified",
+   "use": ""
+  },
+  {
+   "name": "iNaturalist species photos",
+   "credit": "Species photos from iNaturalist (inaturalist.org). Each photo shows its author and licence.",
+   "licence": "Per photo. Only CC0, CC BY, CC BY-SA and CC BY-NC photos are used.",
+   "status": "verified",
+   "use": "Photos on the species cards. Shown from iNaturalist's open-data store, not copied."
+  },
+  {
+   "name": "GBIF occurrence records (Cyprus)",
+   "credit": "Record counts from GBIF.org (Global Biodiversity Information Facility) and iNaturalist.",
+   "licence": "Counts and links only. Each dataset keeps its own licence (CC0, CC BY or CC BY-NC).",
+   "status": "verified",
+   "use": "The \"Public records in Cyprus\" part of each species card. Never used for the score or the map."
+  },
+  {
+   "name": "EFFIS burnt areas (MODIS/Sentinel-2 mapped fires), Cyprus, 2018 onwards",
+   "credit": "Burnt areas \u00a9 European Union, European Forest Fire Information System (EFFIS), Copernicus Emergency Management Service, CC BY 4.0. Changed: Cyprus fires only, outlines rounded, used to mark burned forest.",
+   "licence": "CC BY 4.0 (EFFIS data licence page, https://forest-fire.emergency.copernicus.eu/about-effis/data-license, read 2026-11-13). Credit required and changes must be indicated.",
+   "status": "verified",
+   "use": "Forest burned since the 2018 forest map stops counting as habitat; recent burns count for morels."
+  },
+  {
+   "name": "ShroomyMap tree mix of Cyprus, 2025 (our own map, made with Canopy Atlas)",
+   "credit": "Likely tree mix (pine and other trees) and tree cover for every 10 m of Cyprus, read from how the forest changes through the 2025 seasons in satellite images. Used as a 250 m summary.",
+   "licence": "Made by ShroomyMap from the open sources below",
+   "status": "verified",
+   "use": "Which 250 m squares count as forest (15%+ tree cover, on land), and the score's forest part: how much of each square is under trees, and how much of it is not pine."
+  },
+  {
+   "name": "Copernicus Sentinel-2 (ESA), 2025",
+   "credit": "Contains modified Copernicus Sentinel data 2025.",
+   "licence": "Copernicus full, free and open data policy",
+   "status": "verified",
+   "use": "Monthly satellite images of 2025, the main input of our tree map."
+  },
+  {
+   "name": "Copernicus Land Monitoring Service, High Resolution Layers 2024",
+   "credit": "\u00a9 European Union, Copernicus Land Monitoring Service 2024, European Environment Agency (EEA).",
+   "licence": "Free and open with attribution",
+   "status": "verified",
+   "use": "Tree cover density, leaf type, forest type, trees outside forests and crop types: inputs of our tree map."
+  },
+  {
+   "name": "Meta and WRI High Resolution Canopy Height Maps v2",
+   "credit": "Meta and World Resources Institute (WRI) 2026, Version 2 High Resolution Canopy Height Maps (CHMv2); source imagery \u00a9 2016 Vantor.",
+   "licence": "CC BY 4.0",
+   "status": "verified",
+   "use": "Tree height (imagery 2018-2019): half of our tree map's tree cover."
+  },
+  {
+   "name": "GBIF tree records, Cyprus (to November 2026)",
+   "credit": "GBIF.org occurrence data, accessed 2026-11 (CC0 and CC BY records; three summary curves, for pine height, lowland oak and golden oak, also used CC BY-NC records).",
+   "licence": "Each dataset keeps its own licence (CC0, CC BY or CC BY-NC)",
+   "status": "verified",
+   "use": "Tree records that help name the tree groups in our tree map. No record is shown on the map."
+  }
+ ],
+ "history": {
+  "dates": [
+   "2025-12-08",
+   "2025-12-22",
+   "2026-01-05",
+   "2026-01-19",
+   "2026-02-02",
+   "2026-02-16",
+   "2026-03-02",
+   "2026-03-16",
+   "2026-03-30",
+   "2026-04-13",
+   "2026-04-27",
+   "2026-05-11",
+   "2026-05-25",
+   "2026-06-08",
+   "2026-06-22",
+   "2026-07-06",
+   "2026-07-20",
+   "2026-08-03",
+   "2026-08-17",
+   "2026-08-31",
+   "2026-09-14",
+   "2026-09-28",
+   "2026-10-12",
+   "2026-10-26",
+   "2026-11-09",
+   "2026-11-23",
+   "2026-12-07"
+  ],
+  "island": [
+   39.2,
+   58.5,
+   61.3,
+   61.4,
+   54.1,
+   52.5,
+   50.2,
+   40.2,
+   37.1,
+   32.9,
+   26.3,
+   19.6,
+   19.2,
+   18.0,
+   18.0,
+   18.0,
+   18.0,
+   18.0,
+   18.0,
+   18.0,
+   22.6,
+   22.8,
+   29.7,
+   33.8,
+   46.2,
+   41.0,
+   62.4
+  ],
+  "step_days": 14
+ }
+}
