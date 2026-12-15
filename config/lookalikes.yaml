@@ -36,7 +36,14 @@ lookalikes:
 
   - latin: Amanita proxima
     common: ""
-    severity: toxic                         # [BRIEF] "(kidneys)"
+    # Was toxic ([BRIEF] "(kidneys)"). Deadly since Dec 2026 (Real, after a reader's comment). Sources read 15 Dec 2026:
+    #  - AG480 (Agrotis 480, 2020, pages 38-40; link in docs/GLOSSARY-el.md): «τον θανατίτη Amanita proxima, ένα από τα πιο
+    #    επικίνδυνα μανιτάρια της Κύπρου»; it says this species causes most mushroom poisonings and deaths in Cyprus.
+    #  - Adibelli 2024, doi 10.1177/09603271241304368 (abstract): 13 patients in Turkey, 2 died (sepsis, heart failure);
+    #    the species was identified from the mushrooms of 3 of them.
+    #  Caveat: in other reports the kidney failure was severe but usually reversible (e.g. doi 10.1093/ndt/gfr511, abstract).
+    #  The card keeps only the kidney note: no death numbers. To confirm: docs/TODO-facts.md L5.
+    severity: deadly                        # [DRAFT] L5
     note: "Damages the kidneys."
     inat: Amanita proxima
 
