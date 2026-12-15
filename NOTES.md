@@ -158,3 +158,8 @@ Tested by Real on the phone at realexis.github.io/shroomy-ux (it reads staging's
 ## 2026-11-30 ~12:55: WENT LIVE (Real: "GO LIVE")
 - Tags `live-before-switch-2026-11-30` (shroomy gh-pages 4e29cad, cyprus-mushroom-finder lab 65c4062). Old robot booted out + disabled.
 - Staging robot step 6 published shroomymap.cy (gh-pages 3f579cd) at 12:52; switch file `live-on` in the robot folder. Undo: GO-LIVE.md.
+
+## 2026-12-15: Amanita proxima is now Deadly (was Toxic). LIVE 16:09 (Real: "Yes, go live")
+- A reader's comment on Real's Facebook post. Sources and caveat: `config/lookalikes.yaml`; still to confirm: docs/TODO-facts.md L5.
+- Deadly count 4 -> 5 on all 6 cards (counted by the code). Card text unchanged. Commit 2bc54b6, robot run 49558983972 (shroomy-robot).
+- Undo: tag `before-proxima-deadly-2026-12-15` (code here, and gh-pages of Realexis/shroomy). Lite and Lab still say Toxic.
